@@ -15,6 +15,7 @@ import {
   Building2,
   CalendarDays,
   ClipboardCheck,
+  ExternalLink,
   FileText,
   FolderOpen,
   KeyRound,
@@ -100,7 +101,6 @@ const MENU_GROUPS: MenuGroup[] = [
     items: [
       { key: 'mod', label: 'Master Modul & Template', href: '/modules', icon: Layers },
       { key: 'jdw', label: 'Periode Pengawasan', href: '/periods', icon: CalendarDays },
-      { key: 'jdw', label: 'Jadwal Modul', href: '/schedules', icon: CalendarDays },
       { key: 'upl', label: 'Upload Eviden', href: '/evidence', icon: Upload },
       { key: 'mon', label: 'Monitoring Upload', href: '/monitoring', icon: Monitor },
       { key: 'rep', label: 'Repositori Eviden', href: '/repository', icon: FolderOpen },
@@ -311,7 +311,7 @@ export default function AppShell({ children }: AppShellProps) {
           className={`mobile-overlay${mobileOpen ? ' open' : ''}`}
           onClick={() => setMobileOpen(false)}
         />
-        <aside className={`side${mobileOpen ? ' mobile-open' : ''}${sidebarCollapsed ? ' collapsed' : ''}`}>
+        <aside id="app-navigation" className={`side${mobileOpen ? ' mobile-open' : ''}${sidebarCollapsed ? ' collapsed' : ''}`}>
           <button
             type="button"
             className="side-collapse-btn"
@@ -374,6 +374,7 @@ export default function AppShell({ children }: AppShellProps) {
                     return (
                       <Link
                         href={item.href}
+                        aria-label={item.label}
                         aria-current={active ? 'page' : undefined}
                         className={`nav${active ? ' on' : ''}`}
                         key={`${item.key}-${item.label}`}
@@ -392,6 +393,7 @@ export default function AppShell({ children }: AppShellProps) {
           <div className="side-footer">
             <Link
               href="/profile"
+              aria-label="Profil"
               className={`nav${pathname.startsWith('/profile') ? ' on' : ''}`}
               onClick={() => setMobileOpen(false)}
             >
@@ -408,6 +410,7 @@ export default function AppShell({ children }: AppShellProps) {
               className="mobile-menu-button"
               aria-label={mobileOpen ? 'Tutup menu' : 'Buka menu'}
               aria-expanded={mobileOpen}
+              aria-controls="app-navigation"
               onClick={() => setMobileOpen((value) => !value)}
             >
               {mobileOpen ? <X size={20} /> : <Menu size={20} />}
@@ -422,10 +425,12 @@ export default function AppShell({ children }: AppShellProps) {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hd-portal-link"
+                aria-label="Portal BBPK"
               >
-                Portal BBPK ↗
+                <span>Portal BBPK ↗</span>
+                <ExternalLink size={17} aria-hidden="true" />
               </a>
-              <Link href="/profile" className="usr" style={{ textDecoration: 'none', color: 'inherit' }}>
+              <Link href="/profile" aria-label={`Profil ${profile.nama_lengkap}`} className="usr" style={{ textDecoration: 'none', color: 'inherit' }}>
                 <span className="usr-avatar">{getInitials(profile.nama_lengkap)}</span>
                 <span className="usr-name">
                   <strong>{profile.nama_lengkap}</strong>

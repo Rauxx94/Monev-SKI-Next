@@ -1,6 +1,12 @@
+import { InitialIndicatorDto } from '../../indicators/dto/indicator.dto';
+import { InitialScheduleDto } from '../../schedules/dto/schedule.dto';
 import { Type } from 'class-transformer';
 import {
   IsIn,
+  IsDefined,
+  IsObject,
+  IsArray,
+  ValidateNested,
   IsNumber,
   IsOptional,
   IsString,
@@ -20,6 +26,19 @@ const MODULE_TYPES = [
 const TEMPLATE_STATUSES = ['draf', 'terbit'] as const;
 
 export class CreateModuleDto {
+  @IsDefined({ message: 'Jadwal wajib diisi saat membuat modul.' })
+  @IsObject()
+  @ValidateNested()
+  @Type(() => InitialScheduleDto)
+  jadwal!: InitialScheduleDto;
+
+  @IsOptional()
+  @IsArray()
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => InitialIndicatorDto)
+  indikators?: InitialIndicatorDto[];
+
   @IsString()
   @MinLength(2)
   @MaxLength(150)

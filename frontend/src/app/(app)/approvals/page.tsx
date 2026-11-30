@@ -324,7 +324,7 @@ export default function ApprovalsPage() {
                     <FileText size={20} />
                   </div>
 
-                  <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ minWidth: 0, flex: '1 1 16rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <strong style={{ fontSize: 13.5, color: '#1e293b' }}>
                         {item.nama_modul}
@@ -380,7 +380,7 @@ export default function ApprovalsPage() {
                     )}
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       className="btn o sm"

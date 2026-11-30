@@ -84,13 +84,13 @@ export class ModulesController {
   @Post()
   @RequirePermission('mod', 'can_create')
   async create(
-    @Request() request: ExpressRequest,
+    @Request() request: AuthenticatedRequest,
     @Body() dto: CreateModuleDto,
   ) {
-    const result = await this.modulesService.create(dto);
+    const result = await this.modulesService.create(dto, request.user.id_role);
     setAuditMeta(
       request,
-      'Tambah Modul Pengawasan',
+      'Tambah Modul dan Jadwal Pengawasan',
       `${result.nama_modul} (Status: ${result.status_template})`,
     );
     return result;

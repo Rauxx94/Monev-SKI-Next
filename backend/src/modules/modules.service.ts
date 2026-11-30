@@ -1,3 +1,5 @@
+import { indicatorCreateData } from '../indicators/indicators.service';
+import { parseWibDateTime } from '../schedules/wib-datetime.util';
 import {
   ConflictException,
   ForbiddenException,
@@ -230,7 +232,16 @@ export class ModulesService {
     });
   }
 
-  async create(dto: CreateModuleDto) {
+  async create(dto: CreateModuleDto, roleId: string) {
+    if (roleId !== 'role-adm') {
+      const permission = await this.prisma.role_permissions.findFirst({
+        where: { id_role: roleId, menu_fitur: 'jdw' },
+        select: { can_create: true },
+      });
+      if (!permission?.can_create) {
+        throw new ForbiddenException('Anda tidak memiliki izin untuk membuat jadwal.');
+      }
+    }
     await this.ensureUnit(dto.id_unit_pic);
     await this.ensureUniqueName(dto.nama_modul);
     return this.prisma.moduls.create({
@@ -243,6 +254,20 @@ export class ModulesService {
         id_unit_pic: dto.id_unit_pic,
         module_type: dto.module_type ?? 'checklist',
         scoring_threshold: dto.scoring_threshold,
+        ...(dto.indikators && dto.indikators.length > 0 && {
+          indikators: {
+            create: dto.indikators.map((item, index) => indicatorCreateData(item, index + 1)),
+          },
+        }),
+        jadwal_moduls: {
+          create: {
+            id_jadwal: randomUUID(),
+            id_periode: dto.jadwal.id_periode,
+            tenggat_unggah: parseWibDateTime(dto.jadwal.tenggat_unggah, '23:59:59'),
+            mulai_penilaian: parseWibDateTime(dto.jadwal.mulai_penilaian, '00:00:00'),
+            is_locked: dto.jadwal.is_locked ?? false,
+          },
+        },
       },
       include: { units: { select: { nama_unit: true } } },
     });

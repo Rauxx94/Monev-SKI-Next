@@ -135,7 +135,7 @@ export default function ReportsPage() {
 
       {errorMessage && <p className="notice" role="alert">{errorMessage}</p>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 12 }}>
         <div className="card">
           <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Total Modul Pengawasan</div>
           <div style={{ fontSize: 24, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>
@@ -265,7 +265,7 @@ export default function ReportsPage() {
       {summaryModal && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <div className="modal-card" style={{ maxWidth: 840 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>
                   Laporan Kepatuhan: {summaryModal.nama_modul}

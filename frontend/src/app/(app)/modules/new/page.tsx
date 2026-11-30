@@ -1,5 +1,5 @@
-import ModuleFormPage from '@/components/modules/ModuleFormPage';
+import { redirect } from 'next/navigation';
 
 export default function NewModulePage() {
-  return <ModuleFormPage />;
+  redirect('/modules');
 }

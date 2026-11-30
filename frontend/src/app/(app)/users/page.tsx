@@ -343,7 +343,7 @@ export default function UsersPage() {
       {errorMessage && <p className="notice" role="alert">{errorMessage}</p>}
       {successMessage && <p className="tag ok" role="status">{successMessage}</p>}
 
-      <div className="rev-toolbar" style={{ flexDirection: 'row' }}>
+      <div className="rev-toolbar filter-toolbar">
         <div className="rev-search-box">
           <Search size={15} color="#94a3b8" />
           <input

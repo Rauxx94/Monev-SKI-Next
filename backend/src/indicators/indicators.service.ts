@@ -7,8 +7,20 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CreateIndicatorDto,
+  InitialIndicatorDto,
   UpdateIndicatorDto,
 } from './dto/indicator.dto';
+
+export function indicatorCreateData(dto: InitialIndicatorDto, number: number) {
+  return {
+    id_indikator: randomUUID(),
+    deskripsi_indikator: dto.deskripsi_indikator.trim(),
+    nomor_urut: number,
+    input_type: 'file',
+    guide_notes: dto.guide_notes?.trim() || null,
+    is_mandatory: dto.is_mandatory ?? true,
+  };
+}
 
 @Injectable()
 export class IndicatorsService {
@@ -42,13 +54,8 @@ export class IndicatorsService {
 
     return this.prisma.indikators.create({
       data: {
-        id_indikator: randomUUID(),
+        ...indicatorCreateData(dto, number),
         id_modul: dto.id_modul,
-        deskripsi_indikator: dto.deskripsi_indikator.trim(),
-        nomor_urut: number,
-        input_type: 'file',
-        guide_notes: dto.guide_notes?.trim() || null,
-        is_mandatory: dto.is_mandatory ?? true,
       },
       include: { moduls: { select: { nama_modul: true } } },
     });

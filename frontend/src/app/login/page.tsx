@@ -72,8 +72,8 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="min-h-screen min-h-[100dvh] grid bg-[#087066] text-slate-900 md:grid-cols-[1.1fr_1fr]">
-      <section className="flex min-h-[260px] flex-col justify-center px-5 py-7 text-white md:min-h-screen md:px-14 md:py-10">
+    <main className="min-h-screen min-h-[100dvh] grid bg-[#087066] text-slate-900 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <section className="flex min-h-[min(260px,40svh)] flex-col justify-center px-5 py-7 text-white md:min-h-screen md:px-8 lg:px-14 md:py-10">
         <div className="mx-auto mb-5 flex items-center gap-3.5 md:mx-0 md:mb-8">
           <div className="grid h-[60px] w-[60px] shrink-0 place-items-center rounded-full border-[8px] border-white/15 bg-white text-[14px] font-extrabold text-[#075e57] shadow-sm">
             BBPK
@@ -100,7 +100,7 @@ export default function LoginPage() {
       </section>
 
       <section className="flex items-center justify-center bg-[#087066] px-3.5 pb-8 pt-4 md:px-7 md:py-7">
-        <div className="w-full max-w-[420px] rounded-[20px] bg-white p-5 shadow-[0_8px_24px_rgba(0,0,0,.12)] md:p-8">
+        <div className="w-full max-w-[420px] rounded-[20px] bg-white p-5 shadow-[0_8px_24px_rgba(0,0,0,.12)] md:p-6 lg:p-8">
           <h2 className="mb-1 text-[26px] font-bold tracking-tight text-[#075e57] md:text-[28px]">
             Masuk Sistem
           </h2>
