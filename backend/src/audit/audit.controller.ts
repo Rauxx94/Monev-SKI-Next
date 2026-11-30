@@ -115,7 +115,7 @@ export class AuditController {
       jenis_aksi: l.jenis_aksi,
       objek_target: l.objek_target,
       ip_address: l.ip_address,
-      timestamp_aktivitas: l.timestamp_aktivitas.toISOString(),
+      timestamp_aktivitas: l.timestamp_aktivitas?.toISOString() ?? null,
     }));
   }
 }

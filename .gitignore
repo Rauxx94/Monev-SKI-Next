@@ -1,0 +1,10 @@
+# Local database export, documents and screenshots
+/monev-ski.sql
+*.docx
+/screen/
+
+# Local credentials and runtime uploads
+.env
+.env.*
+!.env.example
+/backend/uploads/

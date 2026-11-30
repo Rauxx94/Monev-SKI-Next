@@ -34,7 +34,7 @@ export class DashboardService {
       role_saat_aksi: log.role_saat_aksi,
       jenis_aksi: log.jenis_aksi,
       objek_target: log.objek_target,
-      timestamp_aktivitas: log.timestamp_aktivitas.toISOString(),
+      timestamp_aktivitas: log.timestamp_aktivitas?.toISOString() ?? null,
     }));
 
     // RF-25: Peran Itjen tidak menerima informasi/metrik progres pada dashboard
@@ -58,7 +58,7 @@ export class DashboardService {
         itjen_summary: {
           total_files: totalFiles,
           modules_with_evidence: modulesWithEvidence,
-          latest_upload_at: latestUpload?.waktu_unggah.toISOString() ?? null,
+          latest_upload_at: latestUpload?.waktu_unggah?.toISOString() ?? null,
         },
         progress_metrics: null,
         activity_logs: activityLogs,
@@ -131,7 +131,7 @@ export class DashboardService {
       (ev) => ev.status_eviden === 'u',
     ).length;
     const verifiedCount = latestEvidens.filter((ev) =>
-      ['o', 'a', 'p', 'f', 's'].includes(ev.status_eviden),
+      ['o', 'a', 'p', 'f', 's'].includes(ev.status_eviden ?? 'u'),
     ).length;
 
     const now = Date.now();
