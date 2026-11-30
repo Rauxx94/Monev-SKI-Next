@@ -298,7 +298,7 @@ export default function DashboardPage() {
 
         <div className="dash-member-layout">
           <div className="dash-member-left">
-            <div className="dash-member-kpis" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+            <div className="dash-member-kpis">
               <Link href="/repository" className="dash-kpi-card" style={{ textDecoration: 'none', color: 'inherit' }}>
                 <div>
                   <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Total Berkas Eviden</div>
@@ -550,7 +550,7 @@ export default function DashboardPage() {
                   {metrics.completion_pct}%
                 </text>
               </svg>
-              <div style={{ display: 'flex', gap: 14, fontSize: 12 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '4px 14px', fontSize: 12 }}>
                 <span>
                   <strong style={{ color: '#059669' }}>{metrics.fulfilled_indicators}</strong> Terpenuhi
                 </span>

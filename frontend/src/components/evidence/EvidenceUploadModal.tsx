@@ -319,7 +319,7 @@ export default function EvidenceUploadModal({
           {inputType === 'pbj_matrix' && (
             <div className="field">
               <label>Matriks 4 Tepat Kepatuhan PBJ</label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 12rem), 1fr))', gap: 8 }}>
                 {[
                   'Tepat Kualitas',
                   'Tepat Jumlah',

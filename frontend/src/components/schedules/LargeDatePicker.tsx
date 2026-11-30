@@ -162,19 +162,7 @@ export default function LargeDatePicker({
         <div
           role="dialog"
           aria-label="Pilih Tanggal"
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 8px)',
-            left: 0,
-            zIndex: 60,
-            width: 344,
-            maxWidth: '92vw',
-            padding: 16,
-            borderRadius: 16,
-            background: '#ffffff',
-            border: '1px solid #cbd5e1',
-            boxShadow: '0 20px 44px rgba(15, 23, 42, 0.16)',
-          }}
+          className="schedule-calendar"
         >
           <div
             style={{

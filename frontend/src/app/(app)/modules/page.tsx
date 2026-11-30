@@ -597,7 +597,7 @@ export default function ModulesPage() {
           </div>
 
           {templates.length > 0 ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))', gap: 12 }}>
               {templates.map((tpl) => (
                 <div
                   key={tpl.id}
@@ -608,11 +608,12 @@ export default function ModulesPage() {
                     padding: '12px 14px',
                     display: 'flex',
                     alignItems: 'center',
+                    flexWrap: 'wrap',
                     justifyContent: 'space-between',
                     gap: 10,
                   }}
                 >
-                  <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ minWidth: 0, flex: '1 1 12rem' }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={tpl.nama}>
                       {tpl.nama}
                     </div>
@@ -620,7 +621,7 @@ export default function ModulesPage() {
                       {tpl.file}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       className="btn o sm"

@@ -158,7 +158,7 @@ export default function PermissionsPage() {
         <select
           id="sel-hak-role"
           className="rev-select"
-          style={{ minWidth: 280, fontWeight: 700 }}
+          style={{ width: 'min(100%, 280px)', fontWeight: 700 }}
           value={selectedRoleId}
           onChange={(e) => setSelectedRoleId(e.target.value)}
         >
@@ -174,7 +174,7 @@ export default function PermissionsPage() {
         {loading ? (
           <p className="empty-state">Memuat matriks hak akses...</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap permission-matrix">
             <table className="data-table">
               <thead>
                 <tr>

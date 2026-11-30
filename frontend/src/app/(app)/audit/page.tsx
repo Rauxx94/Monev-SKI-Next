@@ -83,7 +83,7 @@ export default function AuditPage() {
 
       {errorMessage && <p className="notice" role="alert">{errorMessage}</p>}
 
-      <div className="rev-toolbar" style={{ flexDirection: 'row' }}>
+      <div className="rev-toolbar filter-toolbar">
         <div className="rev-search-box">
           <Search size={15} color="#94a3b8" />
           <input

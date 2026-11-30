@@ -500,8 +500,8 @@ export default function ReviewsPage() {
                     borderBottom: '1px solid #f0fdfa',
                   }}
                 >
-                  <div style={{ flex: 1, minWidth: 260 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                  <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 4 }}>
                       <span
                         style={{
                           background: '#006a55',
@@ -527,7 +527,7 @@ export default function ReviewsPage() {
                     </div>
                   </div>
 
-                  <div style={{ textAlign: 'right', minWidth: 210 }}>
+                  <div style={{ textAlign: 'right', width: 'min(100%, 210px)' }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: '#0f172a' }}>
                       {selesaiCount} / {totalInd} Indikator Selesai ({pctDone}%)
                     </div>
