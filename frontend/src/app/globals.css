@@ -492,6 +492,127 @@ a.nav:hover:not(.on) {
   text-align: center;
 }
 
+body:has(.module-create-dialog[open]) {
+  overflow: hidden;
+}
+
+.module-create-dialog {
+  --dialog-gutter: clamp(16px, 3vw, 28px);
+  margin: auto;
+  width: min(48rem, calc(100% - 1.5rem));
+  max-height: 92dvh;
+  padding: 0;
+  border: 1px solid var(--bd);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 18px 64px rgba(15, 23, 42, .18);
+}
+
+.module-create-dialog::backdrop {
+  background: rgb(15 23 42 / 45%);
+}
+
+.module-create-dialog .module-form-page {
+  max-height: calc(92dvh - 2px);
+  gap: 0;
+}
+
+.module-create-dialog .module-form-heading {
+  flex-direction: row;
+  align-items: center;
+  padding: 16px var(--dialog-gutter);
+  gap: 10px;
+  border: 0;
+  border-bottom: 1px solid var(--bd);
+  border-radius: 0;
+}
+
+.module-create-dialog .module-form-heading > div { flex: 1; }
+.module-create-dialog .module-form-heading h1 { font-size: clamp(16px, 3vw, 21px); }
+
+.module-create-dialog .module-form-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.module-create-dialog .module-form-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.module-create-dialog .module-form-section {
+  padding: 18px var(--dialog-gutter);
+}
+
+.module-create-dialog .module-form-section h2 {
+  margin: 0;
+  color: #1e293b;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.module-create-dialog .module-form-section-heading { margin: 0; }
+.module-create-dialog .module-form-section > :not(:first-child) { margin-top: 12px; }
+.module-create-dialog .module-form-step { display: none; }
+.module-create-dialog .module-form-fields,
+.module-create-dialog .form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  padding: 0;
+}
+.module-create-dialog .form-grid > :first-child { grid-column: 1 / -1; }
+.module-create-dialog [role="dialog"][aria-label="Pilih Tanggal"] {
+  position: relative !important;
+  inset: auto !important;
+  max-width: 100% !important;
+  margin-top: 6px;
+}
+.module-create-dialog .module-template-dropzone {
+  min-height: 76px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-content: start;
+  column-gap: 12px;
+  row-gap: 2px;
+  text-align: left;
+  padding: 12px 16px;
+  margin-left: 0;
+}
+.module-create-dialog .module-template-icon { grid-row: span 2; }
+.module-create-dialog .module-indicator-card {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  background: #f8fcfb;
+}
+.module-indicator-card legend { padding: 0 5px; color: var(--dk); font-weight: 700; }
+.module-indicator-card textarea { min-height: 64px; }
+.module-indicator-actions,
+.module-indicator-actions label { display: flex; align-items: center; gap: 8px; }
+.module-indicator-actions { justify-content: space-between; flex-wrap: wrap; }
+.module-create-dialog .module-form-actions {
+  flex-shrink: 0;
+  border-top: 1px solid var(--bd);
+  padding: 12px var(--dialog-gutter);
+}
+.module-create-dialog .module-form-page > .notice { margin: 8px var(--dialog-gutter); }
+.module-create-dialog > .empty-state { padding: 24px; }
+
+@media (max-width: 580px) {
+  .module-create-dialog .module-form-fields,
+  .module-create-dialog .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .module-create-dialog .module-form-actions { flex-direction: row; }
+}
+
 .module-form-page {
   display: flex;
   max-width: 900px;

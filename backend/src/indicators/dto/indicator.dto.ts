@@ -11,12 +11,7 @@ import {
   MinLength,
 } from 'class-validator';
 
-export class CreateIndicatorDto {
-  @IsString()
-  @MinLength(1)
-  @MaxLength(36)
-  id_modul!: string;
-
+export class InitialIndicatorDto {
   @IsString()
   @MinLength(1)
   @Matches(/\S/)
@@ -30,6 +25,13 @@ export class CreateIndicatorDto {
   @IsOptional()
   @IsBoolean()
   is_mandatory?: boolean;
+}
+
+export class CreateIndicatorDto extends InitialIndicatorDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(36)
+  id_modul!: string;
 
   @IsOptional()
   @Type(() => Number)

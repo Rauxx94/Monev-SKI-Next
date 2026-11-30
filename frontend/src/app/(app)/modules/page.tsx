@@ -4,11 +4,12 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
 } from 'react';
-import Link from 'next/link';
+import ModuleFormPage from '@/components/modules/ModuleFormPage';
 import {
   ChevronLeft,
   Download,
@@ -22,6 +23,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import ModuleSchedules from '@/components/modules/ModuleSchedules';
 import { useAppProfile } from '@/components/layout/AppShell';
 import TemplatePreviewModal from '@/components/common/TemplatePreviewModal';
 import { apiRequest } from '@/lib/api';
@@ -80,7 +82,11 @@ function formatDateIndo(iso: string | undefined): string {
 }
 
 export default function ModulesPage() {
-  const permissions = useAppProfile()?.permissions.mod;
+  const createDialog = useRef<HTMLDialogElement>(null);
+  const [creating, setCreating] = useState(false);
+  const [creatingBusy, setCreatingBusy] = useState(false);
+  const profile = useAppProfile();
+  const permissions = profile?.permissions.mod;
   const [modules, setModules] = useState<ModuleRecord[]>([]);
   const [units, setUnits] = useState<UnitRecord[]>([]);
   const [selectedModule, setSelectedModule] = useState<ModuleRecord | null>(null);
@@ -116,6 +122,7 @@ export default function ModulesPage() {
       setSelectedModule((prev) =>
         prev ? moduleData.find((m) => m.id_modul === prev.id_modul) ?? null : null,
       );
+      return moduleData;
     } catch (error: unknown) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Gagal memuat master modul.',
@@ -966,6 +973,10 @@ export default function ModulesPage() {
           )}
         </section>
 
+        {profile?.permissions.jdw?.can_view && (
+          <ModuleSchedules key={selectedModule.id_modul} moduleId={selectedModule.id_modul} />
+        )}
+
         {templatePreviewTarget && (
           <TemplatePreviewModal
             nama={templatePreviewTarget.nama}
@@ -1005,16 +1016,48 @@ export default function ModulesPage() {
               <Table2 size={14} /> Tabel
             </button>
           </div>
-          {permissions?.can_create && (
-            <Link className="btn" href="/modules/new">
+          {permissions?.can_create && profile?.permissions.jdw?.can_create && profile.permissions.jdw.can_view && (
+            <button className="btn" type="button" aria-haspopup="dialog" onClick={() => {
+              setCreating(true);
+              createDialog.current?.showModal();
+            }}>
               <Plus size={16} /> Tambah Modul Baru
-            </Link>
+            </button>
           )}
         </div>
       </header>
 
       {errorMessage && <p className="notice" role="alert">{errorMessage}</p>}
       {successMessage && <p className="tag ok" role="status">{successMessage}</p>}
+
+      <dialog
+        ref={createDialog}
+        className="module-create-dialog"
+        aria-label="Tambah Modul Pengawasan Baru"
+        onCancel={(event) => {
+          if (creatingBusy) event.preventDefault();
+          else void loadModules();
+        }}
+        onClose={() => {
+          setCreating(false);
+          setCreatingBusy(false);
+        }}
+      >
+        {creating && (
+          <ModuleFormPage
+            onBusyChange={setCreatingBusy}
+            onDismiss={(savedId) => {
+              createDialog.current?.close();
+              if (savedId) void loadModules();
+            }}
+            onSaved={async (saved) => {
+              const refreshed = await loadModules();
+              createDialog.current?.close();
+              openModuleWorkspace(refreshed?.find((item) => item.id_modul === saved.id_modul) ?? saved);
+            }}
+          />
+        )}
+      </dialog>
 
       <div className="mod-toolbar-card">
         <div className="mod-toolbar-left">

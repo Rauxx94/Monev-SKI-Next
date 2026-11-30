@@ -100,7 +100,6 @@ const MENU_GROUPS: MenuGroup[] = [
     items: [
       { key: 'mod', label: 'Master Modul & Template', href: '/modules', icon: Layers },
       { key: 'jdw', label: 'Periode Pengawasan', href: '/periods', icon: CalendarDays },
-      { key: 'jdw', label: 'Jadwal Modul', href: '/schedules', icon: CalendarDays },
       { key: 'upl', label: 'Upload Eviden', href: '/evidence', icon: Upload },
       { key: 'mon', label: 'Monitoring Upload', href: '/monitoring', icon: Monitor },
       { key: 'rep', label: 'Repositori Eviden', href: '/repository', icon: FolderOpen },

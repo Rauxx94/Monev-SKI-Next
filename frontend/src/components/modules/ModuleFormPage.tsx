@@ -3,10 +3,19 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, FileUp, Save } from 'lucide-react';
+import { ArrowLeft, FileUp, Save, X } from 'lucide-react';
 import { useAppProfile } from '@/components/layout/AppShell';
 import { apiRequest } from '@/lib/api';
-import type { ModuleRecord, UnitRecord } from '@/types/master-data';
+import type { ModuleRecord, PeriodRecord, UnitRecord } from '@/types/master-data';
+
+import ScheduleFields, { EMPTY_SCHEDULE } from './ScheduleFields';
+
+interface DraftIndicator {
+  key: number;
+  deskripsi_indikator: string;
+  guide_notes: string;
+  is_mandatory: boolean;
+}
 
 interface ModuleForm {
   nama_modul: string;
@@ -37,11 +46,33 @@ const ALLOWED_EXTENSIONS = new Set([
 
 interface ModuleFormPageProps {
   moduleId?: string;
+  onDismiss?: (savedId: string | null) => void;
+  onSaved?: (module: ModuleRecord) => Promise<void>;
+  onBusyChange?: (busy: boolean) => void;
 }
 
-export default function ModuleFormPage({ moduleId }: ModuleFormPageProps) {
+export default function ModuleFormPage({ moduleId, onDismiss, onSaved, onBusyChange }: ModuleFormPageProps) {
   const router = useRouter();
-  const permissions = useAppProfile()?.permissions.mod;
+  const profile = useAppProfile();
+  const permissions = profile?.permissions.mod;
+  const canSchedule = Boolean(profile?.permissions.jdw?.can_create && profile.permissions.jdw.can_view);
+  const [indicators, setIndicators] = useState<DraftIndicator[]>([]);
+  const updateIndicator = (key: number, changes: Partial<Omit<DraftIndicator, 'key'>>) => {
+    setIndicators((items) => items.map((item) => item.key === key ? { ...item, ...changes } : item));
+  };
+  const [schedule, setSchedule] = useState(EMPTY_SCHEDULE);
+  const [periods, setPeriods] = useState<PeriodRecord[]>([]);
+  const [periodError, setPeriodError] = useState('');
+  useEffect(() => {
+    if (moduleId || !canSchedule) return;
+    let active = true;
+    apiRequest<PeriodRecord[]>('/periods')
+      .then((items) => { if (active) setPeriods(items); })
+      .catch((error: unknown) => {
+        if (active) setPeriodError(error instanceof Error ? error.message : 'Gagal memuat periode.');
+      });
+    return () => { active = false; };
+  }, [moduleId, canSchedule]);
   const isEditing = Boolean(moduleId);
   const [form, setForm] = useState<ModuleForm>(INITIAL_FORM);
   const [units, setUnits] = useState<UnitRecord[]>([]);
@@ -129,10 +160,25 @@ export default function ModuleFormPage({ moduleId }: ModuleFormPageProps) {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!moduleId && !createdModuleId && (!schedule.id_periode || !schedule.tenggat_unggah || !schedule.mulai_penilaian)) {
+      setErrorMessage('Lengkapi periode, tenggat unggah, dan tanggal mulai penilaian.');
+      return;
+    }
+    if (!moduleId && !createdModuleId && indicators.some((item) => !item.deskripsi_indikator.trim())) {
+      setErrorMessage('Isi deskripsi setiap butir tagihan atau hapus butir yang kosong.');
+      return;
+    }
     setSaving(true);
+    onBusyChange?.(true);
     setErrorMessage('');
 
     const body = {
+      ...(!moduleId && !createdModuleId ? {
+        jadwal: schedule,
+        indikators: indicators.map(({ deskripsi_indikator, guide_notes, is_mandatory }) => ({
+          deskripsi_indikator, guide_notes, is_mandatory,
+        })),
+      } : {}),
       nama_modul: form.nama_modul.trim(),
       id_unit_pic: form.id_unit_pic,
       module_type: form.module_type,
@@ -167,8 +213,12 @@ export default function ModuleFormPage({ moduleId }: ModuleFormPageProps) {
         setExistingTemplate(updated.file_referensi);
       }
 
-      sessionStorage.setItem('monev_created_module_id', saved.id_modul);
-      router.push('/modules');
+      if (onSaved) {
+        await onSaved(saved);
+      } else {
+        sessionStorage.setItem('monev_created_module_id', saved.id_modul);
+        router.push('/modules');
+      }
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : 'Terjadi kesalahan yang tidak diketahui.';
@@ -179,12 +229,13 @@ export default function ModuleFormPage({ moduleId }: ModuleFormPageProps) {
       );
     } finally {
       setSaving(false);
+      onBusyChange?.(false);
     }
   };
 
   const canSubmit = isEditing
     ? permissions?.can_edit
-    : permissions?.can_create;
+    : permissions?.can_create && canSchedule;
 
   if (loading) {
     return <p className="empty-state">Memuat formulir modul...</p>;
@@ -195,7 +246,7 @@ export default function ModuleFormPage({ moduleId }: ModuleFormPageProps) {
       <section className="card">
         <h1 className="text-base font-bold text-slate-800">Akses tidak tersedia</h1>
         <p className="mt-2 text-sm text-slate-600">
-          Anda tidak memiliki izin untuk {isEditing ? 'mengubah' : 'menambahkan'} modul.
+          {isEditing ? 'Anda tidak memiliki izin untuk mengubah modul.' : 'Pembuatan modul memerlukan izin membuat modul dan jadwal serta melihat periode.'}
         </p>
         <Link className="btn o mt-4" href="/modules">
           <ArrowLeft size={15} /> Kembali ke daftar modul
@@ -206,39 +257,46 @@ export default function ModuleFormPage({ moduleId }: ModuleFormPageProps) {
 
   return (
     <div className="module-form-page">
-      <div className="module-form-breadcrumb">
+      {!onDismiss && <div className="module-form-breadcrumb">
         <Link href="/modules">
           <ArrowLeft size={15} />
           Katalog Modul
         </Link>
         <span>/</span>
         <strong>{isEditing ? 'Ubah Modul Pengawasan' : 'Tambah Modul Pengawasan Baru'}</strong>
-      </div>
+      </div>}
 
       <header className="module-form-heading">
         <div>
-          <span className="module-form-eyebrow">MASTER MODUL &amp; TEMPLATE</span>
+          {!onDismiss && <span className="module-form-eyebrow">MASTER MODUL &amp; TEMPLATE</span>}
           <h1>{isEditing ? 'Ubah Modul Pengawasan' : 'Tambah Modul Pengawasan Baru'}</h1>
-          <p>
+          {!onDismiss && <p>
             {isEditing
               ? 'Perbarui informasi modul, unit PIC, status, atau format acuan.'
               : 'Lengkapi informasi modul pengawasan dan tautkan format acuan untuk unit PIC.'}
-          </p>
+          </p>}
         </div>
         <span className={`tag${isEditing && form.status_template === 'terbit' ? ' ok' : ' warn'}`}>
           {isEditing ? form.status_template.toUpperCase() : 'DRAF'}
         </span>
+        {onDismiss && (
+          <button type="button" className="btn o sm" aria-label="Tutup formulir"
+            disabled={saving} onClick={() => onDismiss(createdModuleId)}>
+            <X size={16} />
+          </button>
+        )}
       </header>
 
       {errorMessage && <p className="notice" role="alert">{errorMessage}</p>}
 
       <form className="module-form-card" onSubmit={submit}>
+        <div className="module-form-body">
         <section className="module-form-section">
           <div className="module-form-section-heading">
             <span className="module-form-step">1</span>
             <div>
               <h2>Informasi Modul</h2>
-              <p>Data dasar modul dan unit kerja PIC pengisi dokumen.</p>
+              {!onDismiss && <p>Data dasar modul dan unit kerja PIC pengisi dokumen.</p>}
             </div>
           </div>
 
@@ -299,12 +357,25 @@ export default function ModuleFormPage({ moduleId }: ModuleFormPageProps) {
           </div>
         </section>
 
+        {!isEditing && canSchedule && !createdModuleId && (
+          <section className="module-form-section">
+            <h2>Jadwal Modul</h2>
+            {periodError && <p className="notice" role="alert">{periodError}</p>}
+            <div className="form-grid">
+              <ScheduleFields form={schedule} periods={periods} onChange={setSchedule} />
+            </div>
+            {!periodError && periods.length === 0 && (
+              <p className="notice">Periode pengawasan diperlukan untuk membuat modul.</p>
+            )}
+          </section>
+        )}
+
         <section className="module-form-section">
           <div className="module-form-section-heading">
             <span className="module-form-step">2</span>
             <div>
-              <h2>Format Acuan SKI</h2>
-              <p>Unggah template yang digunakan PIC sebagai pedoman penyusunan eviden.</p>
+              <h2>Format Acuan SKI{onDismiss && ' (opsional)'}</h2>
+              {!onDismiss && <p>Unggah template yang digunakan PIC sebagai pedoman penyusunan eviden.</p>}
             </div>
           </div>
 
@@ -330,9 +401,9 @@ export default function ModuleFormPage({ moduleId }: ModuleFormPageProps) {
                 />
               </label>
 
-              <p className="module-form-hint">
+              {!onDismiss && <p className="module-form-hint">
                 Berkas bersifat opsional. Modul baru akan dibuat dengan status <strong>DRAF</strong>.
-              </p>
+              </p>}
             </>
           ) : (
             <p className="module-form-hint">
@@ -342,10 +413,51 @@ export default function ModuleFormPage({ moduleId }: ModuleFormPageProps) {
           )}
         </section>
 
+        {!isEditing && !createdModuleId && (
+          <section className="module-form-section">
+            <h2>Daftar Butir Tagihan</h2>
+            {indicators.map((item, index) => (
+              <fieldset key={item.key} className="module-indicator-card" disabled={saving}>
+                <legend>Butir {index + 1}</legend>
+                <label className="field">
+                  Deskripsi indikator
+                  <textarea required value={item.deskripsi_indikator}
+                    onChange={(event) => updateIndicator(item.key, { deskripsi_indikator: event.target.value })} />
+                </label>
+                <label className="field">
+                  Catatan panduan (opsional)
+                  <input maxLength={255} value={item.guide_notes}
+                    onChange={(event) => updateIndicator(item.key, { guide_notes: event.target.value })} />
+                </label>
+                <div className="module-indicator-actions">
+                <label>
+                  <input type="checkbox" checked={item.is_mandatory}
+                    onChange={(event) => updateIndicator(item.key, { is_mandatory: event.target.checked })} />
+                  {' '}Wajib diisi PIC
+                </label>
+                <button type="button" className="btn o sm" aria-label={`Hapus butir ${index + 1}`}
+                  onClick={() => setIndicators((items) => items.filter((entry) => entry.key !== item.key))}>
+                  Hapus butir
+                </button>
+                </div>
+              </fieldset>
+            ))}
+            <button type="button" className="btn o" disabled={saving}
+              onClick={() => setIndicators((items) => [...items, {
+                key: (items[items.length - 1]?.key ?? 0) + 1,
+                deskripsi_indikator: '', guide_notes: '', is_mandatory: true,
+              }])}>
+              Tambah Butir Tagihan
+            </button>
+          </section>
+        )}
+
+        </div>
         <footer className="module-form-actions">
-          <Link className="btn o" href="/modules">
-            Batal
-          </Link>
+          {onDismiss ? (
+            <button className="btn o" type="button" disabled={saving}
+              onClick={() => onDismiss(createdModuleId)}>Batal</button>
+          ) : <Link className="btn o" href="/modules">Batal</Link>}
           <button className="btn" disabled={saving || !canSubmit} type="submit">
             <Save size={16} />
             {saving
