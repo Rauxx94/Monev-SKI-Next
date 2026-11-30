@@ -155,7 +155,7 @@ export class EvidenceController {
     @UploadedFile() file?: Express.Multer.File,
   ) {
     const result = await this.evidenceService.uploadEvidence(request.user, dto, file);
-    const aksi = result.versi > 1 ? 'Upload perbaikan eviden' : 'Upload eviden baru';
+    const aksi = (result.versi ?? 1) > 1 ? 'Upload perbaikan eviden' : 'Upload eviden baru';
     setAuditMeta(request, aksi, `${result.nama_modul} - ${result.nama_file} (v${result.versi})`);
     return result;
   }

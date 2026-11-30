@@ -91,7 +91,7 @@ export class RepositoryController {
       format_file: string;
       versi: number;
       status_eviden: string;
-      waktu_unggah: string;
+      waktu_unggah: string | null;
       nilai_isian: string | null;
       catatan_temuan: null;
       status_kesesuaian: null;
@@ -111,15 +111,15 @@ export class RepositoryController {
         nama_modul: ev.indikators.moduls.nama_modul,
         nama_unit: ev.indikators.moduls.units.nama_unit,
         deskripsi_indikator: ev.indikators.deskripsi_indikator,
-        nomor_urut: ev.indikators.nomor_urut,
+        nomor_urut: ev.indikators.nomor_urut ?? 1,
         folder_label: extractFolderLabel(ev.nilai_isian),
         nama_file: ev.nama_file,
         path_file: ev.path_file,
         ukuran_file_mb: Number(ev.ukuran_file_mb),
         format_file: ev.format_file,
-        versi: ev.versi,
-        status_eviden: ev.status_eviden,
-        waktu_unggah: ev.waktu_unggah.toISOString(),
+        versi: ev.versi ?? 1,
+        status_eviden: ev.status_eviden ?? 'u',
+        waktu_unggah: ev.waktu_unggah?.toISOString() ?? null,
         nilai_isian: ev.nilai_isian,
         catatan_temuan: null,
         status_kesesuaian: null,

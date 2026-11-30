@@ -2455,6 +2455,21 @@ a.nav:hover:not(.on) {
   gap: 12px;
 }
 
+.dash-activity-aside,
+.upl-side-panel {
+  align-self: start;
+  box-sizing: border-box;
+  max-height: min(36rem, 78dvh);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.dash-activity-aside > *,
+.upl-side-panel > * {
+  flex-shrink: 0;
+}
+
 /* ========================================================
    LEGACY-V3 SIDEBAR COLLAPSE & HEADER PARITY
    ======================================================== */

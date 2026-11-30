@@ -200,9 +200,9 @@ export class EvidenceService {
           path_file: ev.path_file,
           ukuran_file_mb: Number(ev.ukuran_file_mb),
           format_file: ev.format_file,
-          versi: ev.versi,
-          status_eviden: ev.status_eviden,
-          waktu_unggah: ev.waktu_unggah.toISOString(),
+          versi: ev.versi ?? 1,
+          status_eviden: ev.status_eviden ?? 'u',
+          waktu_unggah: ev.waktu_unggah?.toISOString() ?? null,
           nilai_isian: ev.nilai_isian,
           catatan_temuan: latestReview?.catatan_temuan ?? null,
           status_kesesuaian: latestReview?.status_kesesuaian ?? null,
@@ -321,7 +321,7 @@ export class EvidenceService {
         format_file: string;
         versi: number;
         status_eviden: string;
-        waktu_unggah: string;
+        waktu_unggah: string | null;
         nilai_isian: string | null;
         catatan_temuan: string | null;
         status_kesesuaian: string | null;
@@ -341,9 +341,9 @@ export class EvidenceService {
         path_file: ev.path_file,
         ukuran_file_mb: Number(ev.ukuran_file_mb),
         format_file: ev.format_file,
-        versi: ev.versi,
-        status_eviden: ev.status_eviden,
-        waktu_unggah: ev.waktu_unggah.toISOString(),
+        versi: ev.versi ?? 1,
+        status_eviden: ev.status_eviden ?? 'u',
+        waktu_unggah: ev.waktu_unggah?.toISOString() ?? null,
         nilai_isian: ev.nilai_isian,
         folder_label: extractFolderLabel(ev.nilai_isian),
         catatan_temuan: latestReview?.catatan_temuan ?? null,
@@ -421,7 +421,7 @@ export class EvidenceService {
         role_saat_aksi: log.role_saat_aksi,
         jenis_aksi: log.jenis_aksi,
         objek_target: log.objek_target,
-        timestamp_aktivitas: log.timestamp_aktivitas.toISOString(),
+        timestamp_aktivitas: log.timestamp_aktivitas?.toISOString() ?? null,
       })),
     };
   }
@@ -570,7 +570,7 @@ export class EvidenceService {
         orderBy: [{ versi: 'desc' }, { waktu_unggah: 'desc' }],
       });
 
-    const nextVersion = slotTarget ? slotTarget.versi + 1 : 1;
+    const nextVersion = slotTarget ? (slotTarget.versi ?? 1) + 1 : 1;
 
     // Versioning non-destruktif: selalu buat baris baru dengan versi + 1 tanpa menghapus file lama
     const created = await this.prisma.evidens.create({
@@ -594,7 +594,7 @@ export class EvidenceService {
       nama_modul: jadwal.moduls?.nama_modul ?? '',
       folder_label: extractFolderLabel(created.nilai_isian),
       ukuran_file_mb: Number(created.ukuran_file_mb),
-      waktu_unggah: created.waktu_unggah.toISOString(),
+      waktu_unggah: created.waktu_unggah?.toISOString() ?? null,
     };
   }
 
@@ -668,9 +668,9 @@ export class EvidenceService {
         path_file: ev.path_file,
         ukuran_file_mb: Number(ev.ukuran_file_mb),
         format_file: ev.format_file,
-        versi: ev.versi,
-        status_eviden: ev.status_eviden,
-        waktu_unggah: ev.waktu_unggah.toISOString(),
+        versi: ev.versi ?? 1,
+        status_eviden: ev.status_eviden ?? 'u',
+        waktu_unggah: ev.waktu_unggah?.toISOString() ?? null,
         nilai_isian: ev.nilai_isian,
         catatan_temuan: latestReview?.catatan_temuan ?? null,
         nama_reviewer: latestReview?.users?.nama_lengkap ?? null,
@@ -699,7 +699,7 @@ export class EvidenceService {
       throw new ForbiddenException('Anda tidak berhak menghapus eviden unit kerja lain.');
     }
 
-    if (['a', 'p', 'f', 's'].includes(existing.status_eviden)) {
+    if (['a', 'p', 'f', 's'].includes(existing.status_eviden ?? 'u')) {
       throw new ForbiddenException(
         'Eviden yang sudah diajukan ke Pimpinan atau disetujui tidak dapat dihapus.',
       );

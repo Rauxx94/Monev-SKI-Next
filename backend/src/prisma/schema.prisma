@@ -8,29 +8,29 @@ datasource db {
 }
 
 model audit_logs {
-  id_log              String    @id @db.VarChar(36)
+  id_log              String    @id @default(dbgenerated("(uuid_generate_v4())::text")) @db.VarChar(36)
   id_user             String    @db.VarChar(36)
   role_saat_aksi      String    @db.VarChar(50)
   jenis_aksi          String    @db.VarChar(100)
   objek_target        String    @db.VarChar(200)
   ip_address          String    @db.VarChar(45)
-  timestamp_aktivitas DateTime  @default(now()) @db.Timestamptz(6)
+  timestamp_aktivitas DateTime? @default(now()) @db.Timestamp(6)
   users               users     @relation(fields: [id_user], references: [id_user], onDelete: NoAction, onUpdate: NoAction, map: "fk_audit_user")
 }
 
 model evidens {
-  id_eviden      String        @id @db.VarChar(36)
+  id_eviden      String        @id @default(dbgenerated("(uuid_generate_v4())::text")) @db.VarChar(36)
   id_jadwal      String        @db.VarChar(36)
   id_indikator   String        @db.VarChar(36)
   id_user_pic    String        @db.VarChar(36)
   nama_file      String        @db.VarChar(255)
-  path_file      String        @db.Text
-  ukuran_file_mb Decimal       @db.Decimal(10, 2)
+  path_file      String
+  ukuran_file_mb Decimal       @db.Decimal(6, 2)
   format_file    String        @db.VarChar(30)
-  versi          Int           @default(1)
-  status_eviden  String        @default("u") @db.VarChar(30)
-  waktu_unggah   DateTime      @default(now()) @db.Timestamptz(6)
-  nilai_isian    String?       @db.Text
+  versi          Int?          @default(1)
+  status_eviden  String?       @default("u") @db.VarChar(30)
+  waktu_unggah   DateTime?     @default(now()) @db.Timestamp(6)
+  nilai_isian    String?
   indikators     indikators    @relation(fields: [id_indikator], references: [id_indikator], onDelete: NoAction, onUpdate: NoAction, map: "fk_evidens_indikator")
   jadwal_moduls  jadwal_moduls @relation(fields: [id_jadwal], references: [id_jadwal], onDelete: NoAction, onUpdate: NoAction, map: "fk_evidens_jadwal")
   users          users         @relation(fields: [id_user_pic], references: [id_user], onDelete: NoAction, onUpdate: NoAction, map: "fk_evidens_user")
@@ -38,10 +38,10 @@ model evidens {
 }
 
 model indikators {
-  id_indikator        String    @id @db.VarChar(36)
+  id_indikator        String    @id @default(dbgenerated("(uuid_generate_v4())::text")) @db.VarChar(36)
   id_modul            String    @db.VarChar(36)
-  deskripsi_indikator String    @db.Text
-  nomor_urut          Int       @default(1)
+  deskripsi_indikator String
+  nomor_urut          Int?      @default(1)
   input_type          String?   @default("file") @db.VarChar(50)
   guide_notes         String?   @db.VarChar(255)
   is_mandatory        Boolean?  @default(true)
@@ -50,11 +50,11 @@ model indikators {
 }
 
 model jadwal_moduls {
-  id_jadwal             String                  @id @db.VarChar(36)
+  id_jadwal             String                  @id @default(dbgenerated("(uuid_generate_v4())::text")) @db.VarChar(36)
   id_periode            String                  @db.VarChar(36)
   id_modul              String                  @db.VarChar(36)
-  tenggat_unggah        DateTime                @db.Timestamptz(6)
-  mulai_penilaian       DateTime                @db.Timestamptz(6)
+  tenggat_unggah        DateTime                @db.Timestamp(6)
+  mulai_penilaian       DateTime                @db.Timestamp(6)
   is_locked             Boolean?                @default(false)
   evidens               evidens[]
   moduls                moduls                  @relation(fields: [id_modul], references: [id_modul], onDelete: NoAction, onUpdate: NoAction, map: "fk_jadwal_modul")
@@ -63,11 +63,11 @@ model jadwal_moduls {
 }
 
 model moduls {
-  id_modul              String                  @id @db.VarChar(36)
+  id_modul              String                  @id @default(dbgenerated("(uuid_generate_v4())::text")) @db.VarChar(36)
   nama_modul            String                  @db.VarChar(150)
-  jenis_template        String                  @default("ind") @db.VarChar(30)
+  jenis_template        String?                 @default("ind") @db.VarChar(30)
   file_referensi        String?                 @db.VarChar(255)
-  status_template       String                  @default("draf") @db.VarChar(20)
+  status_template       String?                 @default("draf") @db.VarChar(20)
   id_unit_pic           String                  @db.VarChar(36)
   module_type           String?                 @default("checklist") @db.VarChar(50)
   status                String?                 @default("terbit") @db.VarChar(50)
@@ -79,7 +79,7 @@ model moduls {
 }
 
 model periodes {
-  id_periode    String          @id @db.VarChar(36)
+  id_periode    String          @id @default(dbgenerated("(uuid_generate_v4())::text")) @db.VarChar(36)
   nama_periode  String          @db.VarChar(100)
   siklus        String          @db.VarChar(30)
   tahun         Int
@@ -87,18 +87,18 @@ model periodes {
 }
 
 model rekomendasi_approvals {
-  id_rekomendasi                                  String        @id @db.VarChar(36)
+  id_rekomendasi                                  String        @id @default(dbgenerated("(uuid_generate_v4())::text")) @db.VarChar(36)
   id_jadwal                                       String        @db.VarChar(36)
   id_modul                                        String        @db.VarChar(36)
   id_ketua_ski                                    String        @db.VarChar(36)
   id_pimpinan                                     String?       @db.VarChar(36)
-  poin_rekomendasi                                String        @db.Text
-  status_approval_ketua                           String        @default("Disetujui") @db.VarChar(30)
+  poin_rekomendasi                                String
+  status_approval_ketua                           String?       @default("Disetujui") @db.VarChar(30)
   is_dilihat_pimpinan                             Boolean?      @default(false)
-  waktu_dilihat_pimpinan                          DateTime?     @db.Timestamptz(6)
+  waktu_dilihat_pimpinan                          DateTime?     @db.Timestamp(6)
   keputusan_pimpinan                              String?       @default("Menunggu") @db.VarChar(30)
-  catatan_disposisi                               String?       @db.Text
-  waktu_keputusan                                 DateTime?     @db.Timestamptz(6)
+  catatan_disposisi                               String?
+  waktu_keputusan                                 DateTime?     @db.Timestamp(6)
   jadwal_moduls                                   jadwal_moduls @relation(fields: [id_jadwal], references: [id_jadwal], onDelete: NoAction, onUpdate: NoAction, map: "fk_rekomendasi_jadwal")
   users_rekomendasi_approvals_id_ketua_skiTousers users         @relation("rekomendasi_approvals_id_ketua_skiTousers", fields: [id_ketua_ski], references: [id_user], onDelete: NoAction, onUpdate: NoAction, map: "fk_rekomendasi_ketua")
   moduls                                          moduls        @relation(fields: [id_modul], references: [id_modul], onDelete: NoAction, onUpdate: NoAction, map: "fk_rekomendasi_modul")
@@ -106,18 +106,18 @@ model rekomendasi_approvals {
 }
 
 model reviews {
-  id_review         String    @id @db.VarChar(36)
+  id_review         String    @id @default(dbgenerated("(uuid_generate_v4())::text")) @db.VarChar(36)
   id_eviden         String    @db.VarChar(36)
   id_user_reviewer  String    @db.VarChar(36)
   status_kesesuaian String    @db.VarChar(20)
-  catatan_temuan    String?   @db.Text
-  waktu_review      DateTime  @default(now()) @db.Timestamptz(6)
+  catatan_temuan    String?
+  waktu_review      DateTime? @default(now()) @db.Timestamp(6)
   evidens           evidens   @relation(fields: [id_eviden], references: [id_eviden], onDelete: Cascade, onUpdate: NoAction, map: "fk_reviews_eviden")
   users             users     @relation(fields: [id_user_reviewer], references: [id_user], onDelete: NoAction, onUpdate: NoAction, map: "fk_reviews_reviewer")
 }
 
 model role_permissions {
-  id_permission String   @id @db.VarChar(36)
+  id_permission String   @id @default(dbgenerated("(uuid_generate_v4())::text")) @db.VarChar(36)
   id_role       String   @db.VarChar(36)
   menu_fitur    String   @db.VarChar(50)
   can_view      Boolean? @default(false)
@@ -130,27 +130,28 @@ model role_permissions {
 }
 
 model roles {
-  id_role          String             @id @db.VarChar(36)
+  id_role          String             @id @default(dbgenerated("(uuid_generate_v4())::text")) @db.VarChar(36)
   nama_role        String             @db.VarChar(50)
   role_permissions role_permissions[]
   users            users[]
 }
 
 model units {
-  id_unit   String   @id @db.VarChar(36)
+  id_unit   String   @id @default(dbgenerated("(uuid_generate_v4())::text")) @db.VarChar(36)
   nama_unit String   @db.VarChar(100)
   moduls    moduls[]
   users     users[]
 }
 
 model users {
-  id_user                                                         String                  @id @db.VarChar(36)
+  id_user                                                         String                  @id @default(dbgenerated("(uuid_generate_v4())::text")) @db.VarChar(36)
   nip_username                                                    String                  @unique @db.VarChar(50)
   password_hash                                                   String                  @db.VarChar(255)
   nama_lengkap                                                    String                  @db.VarChar(150)
   id_role                                                         String                  @db.VarChar(36)
   id_unit                                                         String?                 @db.VarChar(36)
   status_aktif                                                    Boolean?                @default(true)
+  created_at                                                      DateTime?               @default(now()) @db.Timestamp(6)
   audit_logs                                                      audit_logs[]
   evidens                                                         evidens[]
   rekomendasi_approvals_rekomendasi_approvals_id_ketua_skiTousers rekomendasi_approvals[] @relation("rekomendasi_approvals_id_ketua_skiTousers")
