@@ -1,0 +1,197 @@
+import {
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  Res,
+} from '@nestjs/common';
+import type { Response } from 'express';
+import { RequirePermission } from '../common/decorators/require-permission.decorator';
+import { PrismaService } from '../prisma/prisma.service';
+
+function escapeCsvCell(value: string | number | null | undefined): string {
+  const str = value === null || value === undefined ? '' : String(value);
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
+@Controller('reports')
+export class ReportsController {
+  constructor(private readonly prisma: PrismaService) {}
+
+  @Get('modules')
+  @RequirePermission('exp', 'can_view')
+  async listReportModules() {
+    const moduls = await this.prisma.moduls.findMany({
+      include: {
+        units: { select: { nama_unit: true } },
+        indikators: { orderBy: { nomor_urut: 'asc' } },
+        rekomendasi_approvals: {
+          orderBy: { id_rekomendasi: 'desc' },
+          take: 1,
+        },
+      },
+      orderBy: { nama_modul: 'asc' },
+    });
+
+    const evidens = await this.prisma.evidens.findMany({
+      where: { status_eviden: { not: 'n' } },
+      orderBy: [{ versi: 'desc' }, { waktu_unggah: 'desc' }],
+    });
+
+    const latestByPair = new Map<string, (typeof evidens)[number]>();
+    for (const ev of evidens) {
+      const key = `${ev.id_jadwal}::${ev.id_indikator}`;
+      if (!latestByPair.has(key)) latestByPair.set(key, ev);
+    }
+    const latestList = Array.from(latestByPair.values());
+
+    return moduls.map((m) => {
+      const indIds = new Set(m.indikators.map((i) => i.id_indikator));
+      const mEvs = latestList.filter((e) => indIds.has(e.id_indikator));
+      const rec = m.rekomendasi_approvals[0] ?? null;
+      const isApproved =
+        rec?.keputusan_pimpinan === 'Disetujui' ||
+        (m.indikators.length > 0 &&
+          mEvs.length >= m.indikators.length &&
+          mEvs.every((e) => e.status_eviden === 'f'));
+      const isWaitingPim =
+        !isApproved && mEvs.some((e) => e.status_eviden === 'a');
+
+      return {
+        id_modul: m.id_modul,
+        nama_modul: m.nama_modul,
+        nama_unit: m.units.nama_unit,
+        total_indikator: m.indikators.length,
+        filled_count: mEvs.length,
+        evidence_count: mEvs.length,
+        is_approved: isApproved,
+        is_waiting_pimpinan: isWaitingPim,
+        poin_rekomendasi: rec?.poin_rekomendasi ?? null,
+        keputusan_pimpinan: rec?.keputusan_pimpinan ?? null,
+      };
+    });
+  }
+
+  @Get('modules/:id/summary')
+  @RequirePermission('exp', 'can_view')
+  async getModuleSummary(@Param('id') id: string) {
+    const modul = await this.prisma.moduls.findUnique({
+      where: { id_modul: id },
+      include: {
+        units: { select: { nama_unit: true } },
+        indikators: { orderBy: { nomor_urut: 'asc' } },
+        rekomendasi_approvals: {
+          include: {
+            users_rekomendasi_approvals_id_ketua_skiTousers: {
+              select: { nama_lengkap: true },
+            },
+            users_rekomendasi_approvals_id_pimpinanTousers: {
+              select: { nama_lengkap: true },
+            },
+          },
+          orderBy: { id_rekomendasi: 'desc' },
+          take: 1,
+        },
+      },
+    });
+    if (!modul) {
+      throw new NotFoundException('Modul pengawasan tidak ditemukan.');
+    }
+
+    const evidens = await this.prisma.evidens.findMany({
+      where: { indikators: { id_modul: id }, status_eviden: { not: 'n' } },
+      include: {
+        users: { select: { nama_lengkap: true } },
+        reviews: {
+          include: { users: { select: { nama_lengkap: true } } },
+          orderBy: { waktu_review: 'desc' },
+          take: 1,
+        },
+      },
+      orderBy: [{ versi: 'desc' }, { waktu_unggah: 'desc' }],
+    });
+
+    const evByInd = new Map<string, (typeof evidens)[number]>();
+    for (const ev of evidens) {
+      if (!evByInd.has(ev.id_indikator)) evByInd.set(ev.id_indikator, ev);
+    }
+
+    const rec = modul.rekomendasi_approvals[0] ?? null;
+
+    return {
+      id_modul: modul.id_modul,
+      nama_modul: modul.nama_modul,
+      nama_unit: modul.units.nama_unit,
+      rekomendasi: rec
+        ? {
+            poin_rekomendasi: rec.poin_rekomendasi,
+            keputusan_pimpinan: rec.keputusan_pimpinan,
+            catatan_disposisi: rec.catatan_disposisi,
+            nama_ketua:
+              rec.users_rekomendasi_approvals_id_ketua_skiTousers.nama_lengkap,
+            nama_pimpinan:
+              rec.users_rekomendasi_approvals_id_pimpinanTousers?.nama_lengkap ??
+              null,
+          }
+        : null,
+      rows: modul.indikators.map((ind) => {
+        const ev = evByInd.get(ind.id_indikator) ?? null;
+        const rev = ev?.reviews[0] ?? null;
+        return {
+          nomor_urut: ind.nomor_urut,
+          deskripsi_indikator: ind.deskripsi_indikator,
+          nama_file: ev?.nama_file ?? '-',
+          versi: ev?.versi ?? 0,
+          status_eviden: ev?.status_eviden ?? 'n',
+          nama_pic: ev?.users?.nama_lengkap ?? '-',
+          catatan_temuan: rev?.catatan_temuan ?? '-',
+        };
+      }),
+    };
+  }
+
+  @Get('modules/:id/csv')
+  @RequirePermission('exp', 'can_download')
+  async exportModuleCsv(@Param('id') id: string, @Res() response: Response) {
+    const summary = await this.getModuleSummary(id);
+    const header = [
+      'No',
+      'Modul',
+      'Unit PIC',
+      'Indikator Penilaian',
+      'Nama Berkas Eviden',
+      'Versi',
+      'Status Eviden',
+      'PIC Pengunggah',
+      'Catatan Temuan SKI',
+    ]
+      .map(escapeCsvCell)
+      .join(',');
+
+    const lines = summary.rows.map((row) =>
+      [
+        row.nomor_urut,
+        summary.nama_modul,
+        summary.nama_unit,
+        row.deskripsi_indikator,
+        row.nama_file,
+        row.versi,
+        row.status_eviden,
+        row.nama_pic,
+        row.catatan_temuan,
+      ]
+        .map(escapeCsvCell)
+        .join(','),
+    );
+
+    const csv = `\uFEFF${[header, ...lines].join('\r\n')}`;
+    const safeFileName = summary.nama_modul.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    response.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    response.setHeader(
+      'Content-Disposition',
+      `attachment; filename="Laporan_${safeFileName}.csv"`,
+    );
+    response.send(csv);
+  }
+}

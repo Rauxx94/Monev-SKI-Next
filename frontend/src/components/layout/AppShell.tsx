@@ -1,0 +1,460 @@
+'use client';
+
+import {
+  createContext,
+  useEffect,
+  useState,
+  useContext,
+  type ReactNode,
+} from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  Activity,
+  Building2,
+  CalendarDays,
+  ClipboardCheck,
+  FileText,
+  FolderOpen,
+  KeyRound,
+  Layers,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Monitor,
+  ShieldCheck,
+  Upload,
+  UserRound,
+  Users,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+
+const MENU_KEYS = [
+  'dash',
+  'mod',
+  'upl',
+  'jdw',
+  'mon',
+  'rep',
+  'rev',
+  'apm',
+  'exp',
+  'aud',
+  'usr',
+  'hak',
+] as const;
+
+type MenuKey = (typeof MENU_KEYS)[number];
+
+interface PermissionFlags {
+  can_view: boolean;
+  can_create: boolean;
+  can_edit: boolean;
+  can_delete: boolean;
+  can_download: boolean;
+  can_approve: boolean;
+}
+
+type PermissionMap = Record<MenuKey, PermissionFlags>;
+
+export interface SessionProfile {
+  id_user: string;
+  nip_username: string;
+  nama_lengkap: string;
+  role: string;
+  unit: string | null;
+  permissions: PermissionMap;
+}
+
+const AppProfileContext = createContext<SessionProfile | null>(null);
+
+export function useAppProfile() {
+  return useContext(AppProfileContext);
+}
+
+interface AppShellProps {
+  children: ReactNode;
+}
+
+interface MenuItem {
+  key: MenuKey;
+  label: string;
+  href: string | null;
+  icon: LucideIcon;
+}
+
+interface MenuGroup {
+  title: string;
+  items: MenuItem[];
+}
+
+const MENU_GROUPS: MenuGroup[] = [
+  {
+    title: 'Utama',
+    items: [{ key: 'dash', label: 'Dashboard', href: '/', icon: LayoutDashboard }],
+  },
+  {
+    title: 'Pengawasan',
+    items: [
+      { key: 'mod', label: 'Master Modul & Template', href: '/modules', icon: Layers },
+      { key: 'jdw', label: 'Periode Pengawasan', href: '/periods', icon: CalendarDays },
+      { key: 'jdw', label: 'Jadwal Modul', href: '/schedules', icon: CalendarDays },
+      { key: 'upl', label: 'Upload Eviden', href: '/evidence', icon: Upload },
+      { key: 'mon', label: 'Monitoring Upload', href: '/monitoring', icon: Monitor },
+      { key: 'rep', label: 'Repositori Eviden', href: '/repository', icon: FolderOpen },
+    ],
+  },
+  {
+    title: 'Verifikasi',
+    items: [
+      { key: 'rev', label: 'Review & Cross-check', href: '/reviews', icon: ClipboardCheck },
+      { key: 'apm', label: 'Approval Pimpinan', href: '/approvals', icon: ShieldCheck },
+    ],
+  },
+  {
+    title: 'Pelaporan',
+    items: [{ key: 'exp', label: 'Ekspor Laporan', href: '/reports', icon: FileText }],
+  },
+  {
+    title: 'Sistem',
+    items: [
+      { key: 'aud', label: 'Audit Trail', href: '/audit', icon: Activity },
+      { key: 'usr', label: 'Unit Kerja', href: '/units', icon: Building2 },
+      { key: 'usr', label: 'Pengguna & Peran', href: '/users', icon: Users },
+      { key: 'hak', label: 'Hak Akses', href: '/permissions', icon: KeyRound },
+    ],
+  },
+];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isPermissionFlags(value: unknown): value is PermissionFlags {
+  return (
+    isRecord(value) &&
+    typeof value.can_view === 'boolean' &&
+    typeof value.can_create === 'boolean' &&
+    typeof value.can_edit === 'boolean' &&
+    typeof value.can_delete === 'boolean' &&
+    typeof value.can_download === 'boolean' &&
+    typeof value.can_approve === 'boolean'
+  );
+}
+
+function isPermissionMap(value: unknown): value is PermissionMap {
+  return (
+    isRecord(value) &&
+    MENU_KEYS.every((key) => isPermissionFlags(value[key]))
+  );
+}
+
+function isSessionProfile(value: unknown): value is SessionProfile {
+  return (
+    isRecord(value) &&
+    typeof value.id_user === 'string' &&
+    typeof value.nip_username === 'string' &&
+    typeof value.nama_lengkap === 'string' &&
+    typeof value.role === 'string' &&
+    (typeof value.unit === 'string' || value.unit === null) &&
+    isPermissionMap(value.permissions)
+  );
+}
+
+function getPagePermission(pathname: string): MenuKey | null {
+  if (pathname === '/') return 'dash';
+  if (pathname.startsWith('/modules')) return 'mod';
+  if (pathname.startsWith('/evidence')) return 'upl';
+  if (pathname.startsWith('/reviews')) return 'rev';
+  if (pathname.startsWith('/approvals')) return 'apm';
+  if (pathname.startsWith('/monitoring')) return 'mon';
+  if (pathname.startsWith('/repository')) return 'rep';
+  if (pathname.startsWith('/reports')) return 'exp';
+  if (pathname.startsWith('/audit')) return 'aud';
+  if (pathname.startsWith('/permissions')) return 'hak';
+  if (pathname.startsWith('/units') || pathname.startsWith('/users')) return 'usr';
+  if (pathname.startsWith('/periods') || pathname.startsWith('/schedules')) {
+    return 'jdw';
+  }
+  return null;
+}
+
+function getInitials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0))
+    .join('')
+    .toUpperCase();
+}
+
+export default function AppShell({ children }: AppShellProps) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [profile, setProfile] = useState<SessionProfile | null>(null);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [retry, setRetry] = useState(0);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const token = localStorage.getItem('monev_token');
+
+    if (!token) {
+      router.replace('/login');
+      return () => {
+        active = false;
+      };
+    }
+
+    fetch('http://localhost:3001/auth/profile', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (response) => {
+        if (response.status === 401 || response.status === 403) {
+          localStorage.removeItem('monev_token');
+          localStorage.removeItem('monev_user');
+          router.replace('/login');
+          return;
+        }
+        if (!response.ok) {
+          throw new Error('Gagal memuat profil dan izin pengguna.');
+        }
+
+        const data: unknown = await response.json();
+        if (!isSessionProfile(data)) {
+          throw new Error('Respons profil dari server tidak sesuai.');
+        }
+        if (active) {
+          setProfile(data);
+          setStatus('ready');
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Terjadi kesalahan saat memuat sesi.',
+          );
+          setStatus('error');
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [retry, router]);
+
+  const handleLogout = () => {
+    localStorage.removeItem('monev_token');
+    localStorage.removeItem('monev_user');
+    router.replace('/login');
+  };
+
+  if (status === 'loading') {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#f2f7f6] text-sm font-medium text-[#075e57]">
+        Memuat sesi MONEV SKI...
+      </main>
+    );
+  }
+
+  if (status === 'error' || !profile) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#f2f7f6] px-5">
+        <section className="w-full max-w-md rounded-xl border border-rose-200 bg-white p-6 text-center shadow-sm">
+          <p className="text-sm font-semibold text-rose-800">{errorMessage}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setErrorMessage('');
+              setStatus('loading');
+              setRetry((value) => value + 1);
+            }}
+            className="mt-4 rounded-lg bg-[#087066] px-4 py-2 text-sm font-semibold text-white hover:bg-[#075e57]"
+          >
+            Coba lagi
+          </button>
+        </section>
+      </main>
+    );
+  }
+
+  const requiredPermission = getPagePermission(pathname);
+  const canViewCurrentPage =
+    pathname.startsWith('/profile') ||
+    (requiredPermission !== null &&
+      profile.permissions[requiredPermission].can_view);
+
+  const roleLabelMap: Record<string, string> = {
+    'role-adm': 'Admin',
+    'role-pic': 'PIC',
+    'role-ang': 'Anggota SKI',
+    'role-ket': 'Ketua SKI',
+    'role-pim': 'Pimpinan',
+    'role-itj': 'Itjen',
+  };
+  const humanRole = roleLabelMap[profile.role] ?? profile.role;
+
+  return (
+    <AppProfileContext.Provider value={profile}>
+      <div className={`app${sidebarCollapsed ? ' side-collapsed' : ''}`}>
+        <button
+          type="button"
+          aria-label="Tutup navigasi"
+          aria-hidden={!mobileOpen}
+          tabIndex={mobileOpen ? 0 : -1}
+          className={`mobile-overlay${mobileOpen ? ' open' : ''}`}
+          onClick={() => setMobileOpen(false)}
+        />
+        <aside className={`side${mobileOpen ? ' mobile-open' : ''}${sidebarCollapsed ? ' collapsed' : ''}`}>
+          <button
+            type="button"
+            className="side-collapse-btn"
+            aria-label={sidebarCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+            onClick={() => setSidebarCollapsed((v) => !v)}
+            title={sidebarCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+          >
+            {sidebarCollapsed ? '›' : '‹'}
+          </button>
+          <div className="side-header">
+            <div className="brand-logo-card">
+              <Image
+                src="/assets/images/logo-kemenkes.webp"
+                alt="Logo Kementerian Kesehatan"
+                width={44}
+                height={44}
+                priority
+              />
+            </div>
+            <div className="side-brand-info">
+              <strong>Kemenkes</strong>
+              <span>BBPK Jakarta</span>
+            </div>
+          </div>
+
+          <nav aria-label="Navigasi utama" className="side-nav-body">
+            {MENU_GROUPS.map((group) => {
+              const visibleItems = group.items.filter(
+                (item) => profile.permissions[item.key].can_view,
+              );
+              if (visibleItems.length === 0) return null;
+
+              return (
+                <section className="nav-group" key={group.title}>
+                  <h2 className="nav-group-title">{group.title}</h2>
+                  {visibleItems.map((item) => {
+                    const Icon = item.icon;
+                    const active =
+                      item.href === '/'
+                        ? pathname === '/'
+                        : item.href !== null &&
+                        (pathname === item.href ||
+                          pathname.startsWith(`${item.href}/`));
+
+                    if (item.href === null) {
+                      return (
+                        <div
+                          aria-disabled="true"
+                          className="nav"
+                          key={`${item.key}-${item.label}`}
+                          title="Fitur ini belum tersedia"
+                        >
+                          <span className="nav-icon"><Icon size={19} /></span>
+                          <span className="nav-txt">{item.label}</span>
+                          <span className="nav-state">Belum tersedia</span>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <Link
+                        href={item.href}
+                        aria-current={active ? 'page' : undefined}
+                        className={`nav${active ? ' on' : ''}`}
+                        key={`${item.key}-${item.label}`}
+                        onClick={() => setMobileOpen(false)}
+                      >
+                        <span className="nav-icon"><Icon size={19} /></span>
+                        <span className="nav-txt">{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </section>
+              );
+            })}
+          </nav>
+
+          <div className="side-footer">
+            <Link
+              href="/profile"
+              className={`nav${pathname.startsWith('/profile') ? ' on' : ''}`}
+              onClick={() => setMobileOpen(false)}
+            >
+              <span className="nav-icon"><UserRound size={19} /></span>
+              <span className="nav-txt">Profil</span>
+            </Link>
+          </div>
+        </aside>
+
+        <div className="mw">
+          <header className="hd">
+            <button
+              type="button"
+              className="mobile-menu-button"
+              aria-label={mobileOpen ? 'Tutup menu' : 'Buka menu'}
+              aria-expanded={mobileOpen}
+              onClick={() => setMobileOpen((value) => !value)}
+            >
+              {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+            <div className="hd-brand">
+              Monev SKI
+              <small>Satuan Kepatuhan Internal · BBPK Jakarta</small>
+            </div>
+            <div className="ua">
+              <a
+                href="https://portal.bbpkjakarta.or.id/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hd-portal-link"
+              >
+                Portal BBPK ↗
+              </a>
+              <Link href="/profile" className="usr" style={{ textDecoration: 'none', color: 'inherit' }}>
+                <span className="usr-avatar">{getInitials(profile.nama_lengkap)}</span>
+                <span className="usr-name">
+                  <strong>{profile.nama_lengkap}</strong>
+                  <small>
+                    {humanRole}{profile.unit ? ` · ${profile.unit}` : ''}
+                  </small>
+                </span>
+              </Link>
+              <button type="button" className="hd-logout-btn" onClick={handleLogout}>
+                <LogOut size={15} />
+                Keluar
+              </button>
+            </div>
+          </header>
+
+          <main className="main">
+            {canViewCurrentPage ? (
+              children
+            ) : (
+              <section className="card">
+                <h1 className="text-base font-bold text-slate-800">Akses tidak tersedia</h1>
+                <p className="mt-2 text-sm text-slate-600">
+                  Peran Anda belum memiliki izin untuk membuka halaman ini.
+                </p>
+              </section>
+            )}
+          </main>
+        </div>
+      </div>
+    </AppProfileContext.Provider>
+  );
+}

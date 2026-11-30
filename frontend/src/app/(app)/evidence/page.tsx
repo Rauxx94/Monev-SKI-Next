@@ -1,0 +1,1333 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Check,
+  ChevronLeft,
+  Download,
+  Eye,
+  FileText,
+  Folder,
+  List,
+  Paperclip,
+  Search,
+  Trash2,
+} from 'lucide-react';
+import { useAppProfile } from '@/components/layout/AppShell';
+import TemplatePreviewModal from '@/components/common/TemplatePreviewModal';
+import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
+import EvidenceUploadModal from '@/components/evidence/EvidenceUploadModal';
+import { apiRequest, trackActivity } from '@/lib/api';
+import type {
+  EvidenceCatalogModule,
+  EvidenceItem,
+  EvidenceModuleDetail,
+} from '@/types/evidence';
+import type { TemplateItem } from '@/types/master-data';
+
+const API_BASE_URL = 'http://localhost:3001';
+
+function formatDateIndo(iso: string | undefined): string {
+  if (!iso) return '-';
+  try {
+    return new Intl.DateTimeFormat('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'Asia/Jakarta',
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+function formatTimeShort(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Asia/Jakarta',
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+function getModuleStats(mod: EvidenceCatalogModule) {
+  const totalInd = mod.indikators.length;
+  const evMap = new Map(mod.evidens.map((ev) => [ev.id_indikator, ev]));
+
+  const fulfilled = mod.indikators.filter((ind) => {
+    const ev = evMap.get(ind.id_indikator);
+    return ev && ev.status_eviden !== 'n' && ev.status_eviden !== 'r';
+  }).length;
+
+  const hasRevisi = mod.indikators.some((ind) => {
+    const ev = evMap.get(ind.id_indikator);
+    return ev && ev.status_eviden === 'r';
+  });
+
+  const allSelesai =
+    totalInd > 0 &&
+    mod.indikators.every((ind) => {
+      const ev = evMap.get(ind.id_indikator);
+      return ev && (ev.status_eviden === 'f' || ev.status_eviden === 's');
+    });
+
+  let statusKey: 'revisi' | 'belum' | 'review' | 'selesai' = 'belum';
+  let badgeText = 'Belum Selesai';
+  let badgeClass = 'belum';
+
+  if (allSelesai || mod.rekomendasi?.keputusan_pimpinan === 'Disetujui') {
+    statusKey = 'selesai';
+    badgeText = 'Selesai';
+    badgeClass = 'selesai';
+  } else if (hasRevisi) {
+    statusKey = 'revisi';
+    badgeText = 'Perlu Revisi';
+    badgeClass = 'revisi';
+  } else if (fulfilled > 0) {
+    statusKey = 'review';
+    badgeText = 'Menunggu Review';
+    badgeClass = 'review';
+  }
+
+  const pct = totalInd > 0 ? Math.round((fulfilled / totalInd) * 100) : 0;
+  const firstRevisi = mod.evidens.find((e) => e.status_eviden === 'r' && e.catatan_temuan);
+
+  return {
+    totalInd,
+    fulfilled,
+    pct,
+    statusKey,
+    badgeText,
+    badgeClass,
+    revisiNote: firstRevisi?.catatan_temuan ?? null,
+  };
+}
+
+function getStatusBadge(ev: EvidenceItem | undefined): {
+  label: string;
+  bg: string;
+  color: string;
+  border: string;
+} {
+  if (!ev || ev.status_eviden === 'n') {
+    return { label: 'Belum Diunggah', bg: '#fef3c7', color: '#92400e', border: '#fde68a' };
+  }
+  if (ev.status_eviden === 'r') {
+    return { label: 'Perlu Tindak Lanjut', bg: '#ffe4e6', color: '#9f1239', border: '#fecdd3' };
+  }
+  if (ev.status_eviden === 'f' || ev.status_eviden === 's') {
+    return { label: 'Sesuai (Disetujui)', bg: '#dcfce7', color: '#166534', border: '#bbf7d0' };
+  }
+  if (ev.status_eviden === 'o') {
+    return { label: 'Menunggu Ketua SKI', bg: '#dbeafe', color: '#1e40af', border: '#bfdbfe' };
+  }
+  if (ev.status_eviden === 'a' || ev.status_eviden === 'p') {
+    return { label: 'Menunggu Pimpinan', bg: '#dbeafe', color: '#1e40af', border: '#bfdbfe' };
+  }
+  return { label: 'Menunggu Review', bg: '#dbeafe', color: '#1e40af', border: '#bfdbfe' };
+}
+
+export default function EvidencePage() {
+  const profile = useAppProfile();
+  const perms = profile?.permissions.upl;
+
+  const [catalog, setCatalog] = useState<EvidenceCatalogModule[]>([]);
+  const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<EvidenceModuleDetail | null>(null);
+
+  const [catSearch, setCatSearch] = useState('');
+  const [catTab, setCatTab] = useState<'all' | 'revisi' | 'belum_selesai' | 'selesai'>('all');
+  const [catPeriodId, setCatPeriodId] = useState<string>('all');
+
+  const [detailSearch, setDetailSearch] = useState('');
+  const [viewMode, setViewMode] = useState<'folder' | 'daftar'>('folder');
+  const [activityTab, setActivityTab] = useState<'all' | 'upload' | 'activity'>('all');
+
+  const [uploadTarget, setUploadTarget] = useState<{
+    idJadwal: string;
+    idIndikator: string;
+    namaModul: string;
+    deskripsiIndikator: string;
+    inputType: string;
+    catatanTemuan?: string | null;
+    isChangeMode: boolean;
+  } | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<EvidenceItem | null>(null);
+  const [templatePreviewTarget, setTemplatePreviewTarget] =
+    useState<TemplateItem | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+
+  const loadCatalog = useCallback(async () => {
+    try {
+      const data = await apiRequest<EvidenceCatalogModule[]>('/evidence/catalog');
+      setCatalog(data);
+    } catch (error: unknown) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Gagal memuat katalog tugas eviden.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadDetail = useCallback(async (idModul: string) => {
+    try {
+      const data = await apiRequest<EvidenceModuleDetail>(`/evidence/modules/${idModul}`);
+      setDetail(data);
+    } catch (error: unknown) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Gagal memuat detail modul eviden.',
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest<EvidenceCatalogModule[]>('/evidence/catalog')
+      .then((data) => {
+        if (active) setCatalog(data);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setErrorMessage(
+            error instanceof Error
+              ? error.message
+              : 'Gagal memuat katalog tugas eviden.',
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedModuleId) return;
+    let active = true;
+    apiRequest<EvidenceModuleDetail>(`/evidence/modules/${selectedModuleId}`)
+      .then((data) => {
+        if (!active) return;
+        setDetail(data);
+        void trackActivity('Membaca & Melihat Modul', data.modul.nama_modul).then(
+          (res) => {
+            if (active && res?.tracked) {
+              void apiRequest<EvidenceModuleDetail>(
+                `/evidence/modules/${selectedModuleId}`,
+              )
+                .then((updated) => {
+                  if (active) setDetail(updated);
+                })
+                .catch(() => undefined);
+            }
+          },
+        );
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setErrorMessage(
+            error instanceof Error
+              ? error.message
+              : 'Gagal memuat detail modul eviden.',
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedModuleId]);
+
+  const periodOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const mod of catalog) {
+      for (const sch of mod.schedules) {
+        map.set(sch.id_periode, `${sch.nama_periode} - ${sch.siklus}`);
+      }
+    }
+    return Array.from(map.entries());
+  }, [catalog]);
+
+  const catalogStats = useMemo(() => {
+    let revisiCount = 0;
+    let selesaiCount = 0;
+    const statsMap = new Map<string, ReturnType<typeof getModuleStats>>();
+    for (const mod of catalog) {
+      const st = getModuleStats(mod);
+      statsMap.set(mod.id_modul, st);
+      if (st.statusKey === 'revisi') revisiCount++;
+      if (st.statusKey === 'selesai') selesaiCount++;
+    }
+    return {
+      totalCount: catalog.length,
+      revisiCount,
+      selesaiCount,
+      belumSelesaiCount: catalog.length - selesaiCount,
+      statsMap,
+    };
+  }, [catalog]);
+
+  const filteredCatalog = useMemo(() => {
+    const q = catSearch.trim().toLowerCase();
+    return catalog.filter((mod) => {
+      const st = catalogStats.statsMap.get(mod.id_modul);
+      if (!st) return false;
+      if (catTab === 'revisi' && st.statusKey !== 'revisi') return false;
+      if (catTab === 'belum_selesai' && st.statusKey === 'selesai') return false;
+      if (catTab === 'selesai' && st.statusKey !== 'selesai') return false;
+      if (
+        catPeriodId !== 'all' &&
+        !mod.schedules.some((s) => s.id_periode === catPeriodId)
+      ) {
+        return false;
+      }
+      if (q) {
+        const matchName = mod.nama_modul.toLowerCase().includes(q);
+        const matchUnit = mod.nama_unit.toLowerCase().includes(q);
+        const matchInd = mod.indikators.some((ind) =>
+          ind.deskripsi_indikator.toLowerCase().includes(q),
+        );
+        if (!matchName && !matchUnit && !matchInd) return false;
+      }
+      return true;
+    });
+  }, [catPeriodId, catSearch, catTab, catalog, catalogStats.statsMap]);
+
+  const handleDeleteEvidence = async (ev: EvidenceItem) => {
+    if (!window.confirm(`Hapus berkas "${ev.nama_file}"?`)) return;
+    setErrorMessage('');
+    setSuccessMessage('');
+    try {
+      await apiRequest(`/evidence/${ev.id_eviden}`, { method: 'DELETE' });
+      setSuccessMessage('Berkas eviden berhasil dihapus.');
+      if (selectedModuleId) {
+        await loadDetail(selectedModuleId);
+      }
+      await loadCatalog();
+    } catch (error: unknown) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Gagal menghapus berkas eviden.',
+      );
+    }
+  };
+
+  const handleDownloadTemplate = async (idModul: string, tpl: TemplateItem) => {
+    try {
+      const token = localStorage.getItem('monev_token');
+      const res = await fetch(
+        `${API_BASE_URL}/evidence/modules/${idModul}/template/download?file=${encodeURIComponent(tpl.file)}`,
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+      );
+      if (!res.ok) throw new Error('Gagal mengunduh template acuan.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = tpl.nama || tpl.file;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      if (detail) {
+        void trackActivity(
+          'Unduh Template Acuan',
+          `${detail.modul.nama_modul} - Template: ${tpl.nama || tpl.file}`,
+        );
+      }
+    } catch (error: unknown) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Gagal mengunduh template.',
+      );
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="card">
+        <p style={{ margin: 0, color: '#64748b' }}>Memuat daftar tugas eviden...</p>
+      </div>
+    );
+  }
+
+  // =========================================================
+  // VIEW 2: DETAIL WORKSPACE MODUL EVIDEN (PERSIS LEGACY-V3)
+  // =========================================================
+  if (selectedModuleId && detail) {
+    const evMap = new Map(detail.evidens.map((ev) => [ev.id_indikator, ev]));
+    const totalInd = detail.indikators.length;
+    const fulfilledInds = detail.indikators.filter((ind) => {
+      const ev = evMap.get(ind.id_indikator);
+      return ev && ev.status_eviden !== 'n' && ev.status_eviden !== 'r';
+    });
+    const missingInds = detail.indikators.filter((ind) => {
+      const ev = evMap.get(ind.id_indikator);
+      return !ev || ev.status_eviden === 'n' || ev.status_eviden === 'r';
+    });
+    const pct = totalInd > 0 ? Math.round((fulfilledInds.length / totalInd) * 100) : 0;
+
+    const q = detailSearch.trim().toLowerCase();
+    const displayInds = detail.indikators.filter((ind) => {
+      if (!q) return true;
+      const ev = evMap.get(ind.id_indikator);
+      return (
+        ind.deskripsi_indikator.toLowerCase().includes(q) ||
+        (ev?.nama_file ?? '').toLowerCase().includes(q)
+      );
+    });
+
+    const isLocked = Boolean(detail.schedule.is_effective_locked);
+    const hasAnggotaReview = detail.indikators.some(
+      (ind) => evMap.get(ind.id_indikator)?.status_eviden === 'u',
+    );
+    const hasKetuaReview = detail.indikators.some(
+      (ind) => evMap.get(ind.id_indikator)?.status_eviden === 'o',
+    );
+    const hasPimpinanReview = detail.indikators.some((ind) => {
+      const st = evMap.get(ind.id_indikator)?.status_eviden;
+      return st === 'a' || st === 'p';
+    });
+    const allApproved =
+      totalInd > 0 &&
+      fulfilledInds.length === totalInd &&
+      detail.indikators.every((ind) => {
+        const st = evMap.get(ind.id_indikator)?.status_eviden;
+        return st === 'f' || st === 's';
+      });
+
+    const picDone = totalInd > 0 && fulfilledInds.length === totalInd;
+    let angStatus: 'done' | 'active' | 'pending' = 'pending';
+    let ketStatus: 'done' | 'active' | 'pending' = 'pending';
+    let pimStatus: 'done' | 'active' | 'pending' = 'pending';
+
+    if (allApproved || detail.rekomendasi?.keputusan_pimpinan === 'Disetujui') {
+      angStatus = 'done';
+      ketStatus = 'done';
+      pimStatus = 'done';
+    } else if (hasPimpinanReview) {
+      angStatus = 'done';
+      ketStatus = 'done';
+      pimStatus = 'active';
+    } else if (hasKetuaReview) {
+      angStatus = 'done';
+      ketStatus = 'active';
+    } else if (hasAnggotaReview) {
+      angStatus = 'active';
+    }
+
+    const filteredLogs = detail.activity_logs.filter((log) => {
+      const act = log.jenis_aksi.toLowerCase();
+      const isUpload =
+        act.includes('upload') ||
+        act.includes('unggah') ||
+        act.includes('hapus') ||
+        act.includes('evidence') ||
+        act.includes('eviden');
+      if (activityTab === 'upload') return isUpload;
+      if (activityTab === 'activity') return !isUpload;
+      return true;
+    });
+
+    return (
+      <div className="upl-container">
+        {errorMessage && <p className="notice" role="alert">{errorMessage}</p>}
+        {successMessage && <p className="tag ok" role="status">{successMessage}</p>}
+
+        {/* Secondary Toolbar */}
+        <div className="upl-sub-bar">
+          <div className="upl-breadcrumb">
+            <button
+              type="button"
+              className="btn o sm"
+              onClick={() => {
+                setSelectedModuleId(null);
+                setDetail(null);
+              }}
+              style={{ borderRadius: 10, padding: '5px 12px', fontSize: 12.5, fontWeight: 700 }}
+            >
+              <ChevronLeft size={14} /> Daftar Modul
+            </button>
+            <span className="upl-crumb-sep">/</span>
+            <span
+              className="upl-crumb-root"
+              onClick={() => {
+                setSelectedModuleId(null);
+                setDetail(null);
+              }}
+            >
+              {profile?.role === 'role-adm' ? 'Superadmin Eviden' : 'Eviden PIC'}
+            </span>
+            <span className="upl-crumb-sep">›</span>
+            <select
+              className="upl-modul-select"
+              value={selectedModuleId}
+              onChange={(e) => setSelectedModuleId(e.target.value)}
+            >
+              {catalog.map((m) => (
+                <option key={m.id_modul} value={m.id_modul}>
+                  {m.nama_modul}
+                  {profile?.role === 'role-adm' ? ` [${m.nama_unit}]` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="upl-tools-right">
+            <div className="upl-search-wrap">
+              <Search size={15} className="upl-search-icon" />
+              <input
+                type="text"
+                className="upl-search-input"
+                placeholder="Cari berkas atau indikator..."
+                value={detailSearch}
+                onChange={(e) => setDetailSearch(e.target.value)}
+              />
+            </div>
+            <div className="upl-view-tabs">
+              <button
+                type="button"
+                className={`upl-view-btn ${viewMode === 'folder' ? 'on' : ''}`}
+                onClick={() => setViewMode('folder')}
+              >
+                <Folder size={14} /> Folder
+              </button>
+              <button
+                type="button"
+                className={`upl-view-btn ${viewMode === 'daftar' ? 'on' : ''}`}
+                onClick={() => setViewMode('daftar')}
+              >
+                <List size={14} /> Daftar
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Workspace 2-Column Layout */}
+        <div className="upl-workspace-layout">
+          <div className="upl-main-col">
+            {/* Hero Progress Card */}
+            <div
+              style={{
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderRadius: 20,
+                padding: 22,
+                boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#0f172a' }}>
+                  {detail.modul.nama_modul}
+                </h2>
+                <span
+                  style={{
+                    borderRadius: 9999,
+                    padding: '4px 14px',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    background: isLocked ? '#f1f5f9' : '#dcfce7',
+                    color: isLocked ? '#475569' : '#166534',
+                  }}
+                >
+                  {isLocked ? 'Terkunci' : 'Bebas diubah'}
+                </span>
+              </div>
+
+              <div style={{ fontSize: 13, color: '#64748b' }}>
+                <strong style={{ color: '#0f172a' }}>
+                  {fulfilledInds.length} Indikator Terpenuhi
+                </strong>{' '}
+                • Batas Waktu: {formatDateIndo(detail.schedule.tenggat_unggah)} (WIB)
+              </div>
+
+              <div style={{ height: 10, borderRadius: 9999, background: '#e2e8f0', overflow: 'hidden' }}>
+                <div
+                  style={{
+                    height: '100%',
+                    borderRadius: 9999,
+                    background: '#059669',
+                    width: `${pct}%`,
+                    transition: 'width 0.3s ease',
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5 }}>
+                <span style={{ color: '#64748b', fontWeight: 600 }}>Yang masih kurang:</span>
+                {missingInds.length > 0 ? (
+                  missingInds.map((mi) => (
+                    <span
+                      key={mi.id_indikator}
+                      style={{
+                        background: '#fee2e2',
+                        color: '#991b1b',
+                        padding: '3px 10px',
+                        borderRadius: 9999,
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                      }}
+                    >
+                      {mi.deskripsi_indikator}
+                    </span>
+                  ))
+                ) : (
+                  <span
+                    style={{
+                      background: '#dcfce7',
+                      color: '#166534',
+                      border: '1px solid #bbf7d0',
+                      padding: '4px 14px',
+                      borderRadius: 9999,
+                      fontSize: 12,
+                      fontWeight: 600,
+                    }}
+                  >
+                    Semua butir tagihan indikator telah terpenuhi
+                  </span>
+                )}
+              </div>
+
+              {/* 4-Step Pipeline Stepper */}
+              <div className="upl-pipeline-row">
+                <div className={`upl-pipeline-step ${picDone ? 'done' : 'active'}`}>
+                  {picDone && <Check size={13} />} PIC
+                </div>
+                <span className="upl-pipeline-arrow">→</span>
+                <div className={`upl-pipeline-step ${angStatus}`}>
+                  {angStatus === 'done' && <Check size={13} />} Anggota SKI
+                </div>
+                <span className="upl-pipeline-arrow">→</span>
+                <div className={`upl-pipeline-step ${ketStatus}`}>
+                  {ketStatus === 'done' && <Check size={13} />} Ketua SKI
+                </div>
+                <span className="upl-pipeline-arrow">→</span>
+                <div className={`upl-pipeline-step ${pimStatus}`}>
+                  {pimStatus === 'done' && <Check size={13} />} Pimpinan
+                </div>
+              </div>
+
+              {/* Template Acuan Row (Multi-Template Support) */}
+              {(() => {
+                const tplList: TemplateItem[] =
+                  detail.modul.templates && detail.modul.templates.length > 0
+                    ? detail.modul.templates
+                    : detail.modul.file_referensi
+                      ? [{ id: 'tpl-1', nama: detail.modul.file_referensi, file: detail.modul.file_referensi }]
+                      : [];
+                return (
+                  <div
+                    style={{
+                      background: '#f8fafc',
+                      padding: '14px 16px',
+                      borderRadius: 14,
+                      border: '1px solid #e2e8f0',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 12,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <Paperclip size={18} color="#006a55" />
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <span
+                            style={{
+                              background: tplList.length > 0 ? '#dcfce7' : '#f1f5f9',
+                              color: tplList.length > 0 ? '#166534' : '#475569',
+                              fontSize: 11,
+                              fontWeight: 700,
+                              padding: '2px 8px',
+                              borderRadius: 6,
+                              border: `1px solid ${tplList.length > 0 ? '#bbf7d0' : '#cbd5e1'}`,
+                            }}
+                          >
+                            {tplList.length > 0
+                              ? `Template Tersedia (${tplList.length} Berkas)`
+                              : 'Belum Ada Template Acuan'}
+                          </span>
+                          <span style={{ fontSize: 13, fontWeight: 700, color: '#1e293b' }}>
+                            {tplList.length > 0
+                              ? 'Template Format Acuan dari SKI'
+                              : 'Format Bebas'}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 2 }}>
+                          {tplList.length > 0
+                            ? 'Pratinjau atau unduh seluruh dokumen format acuan resmi dari Tim SKI:'
+                            : 'Tim SKI belum melampirkan berkas format acuan resmi.'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {tplList.length > 0 && (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 10 }}>
+                        {tplList.map((tpl) => (
+                          <div
+                            key={tpl.id}
+                            style={{
+                              background: '#ffffff',
+                              border: '1px solid #cbd5e1',
+                              borderRadius: 10,
+                              padding: '10px 12px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 8,
+                            }}
+                          >
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={tpl.nama}>
+                                {tpl.nama}
+                              </div>
+                              <div style={{ fontSize: 11, color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {tpl.file}
+                              </div>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                              <button
+                                type="button"
+                                className="btn o sm"
+                                style={{ padding: '4px 8px', fontSize: 11.5 }}
+                                onClick={() => setTemplatePreviewTarget(tpl)}
+                              >
+                                <Eye size={13} /> Pratinjau
+                              </button>
+                              <button
+                                type="button"
+                                className="upl-btn-unduh"
+                                style={{ padding: '5px 10px', fontSize: 11.5, borderRadius: 8 }}
+                                onClick={() => handleDownloadTemplate(detail.modul.id_modul, tpl)}
+                              >
+                                <Download size={13} /> Unduh
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Folder vs Daftar View */}
+            {viewMode === 'folder' ? (
+              <div className="upl-grid">
+                {displayInds.length === 0 ? (
+                  <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: 36, color: '#64748b', background: '#fff', borderRadius: 16, border: '1px dashed #cbd5e1' }}>
+                    Tidak ada indikator yang sesuai dengan pencarian.
+                  </div>
+                ) : (
+                  displayInds.map((ind, idx) => {
+                    const ev = evMap.get(ind.id_indikator);
+                    const badge = getStatusBadge(ev);
+                    const canReviseOnLock = ev?.status_eviden === 'r' && !detail.schedule.is_locked;
+                    const lockAction = isLocked && !canReviseOnLock;
+
+                    return (
+                      <div
+                        key={ind.id_indikator}
+                        style={{
+                          background: '#ffffff',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: 18,
+                          padding: 18,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 12,
+                          boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontSize: 18, fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
+                            1.{idx + 1}
+                          </div>
+                          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                            File {idx + 1}
+                            {ind.is_mandatory && (
+                              <span style={{ color: '#ef4444', fontWeight: 700 }}> • Wajib</span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div style={{ fontSize: 12.5, fontWeight: 600, color: '#334155', lineHeight: 1.4 }}>
+                          {ind.deskripsi_indikator}
+                        </div>
+
+                        {!ev ? (
+                          <div style={{ minHeight: 64, border: '1.5px dashed #cbd5e1', background: '#f8fafc', borderRadius: 14, display: 'grid', placeItems: 'center', color: '#94a3b8', fontSize: 12.5 }}>
+                            Belum diisi / diunggah
+                          </div>
+                        ) : (
+                          <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 14, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <FileText size={24} color="#006a55" style={{ flexShrink: 0 }} />
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <button
+                                type="button"
+                                onClick={() => setPreviewTarget(ev)}
+                                style={{
+                                  border: 0,
+                                  background: 'none',
+                                  padding: 0,
+                                  font: 'inherit',
+                                  fontSize: 12.5,
+                                  fontWeight: 700,
+                                  color: '#0f172a',
+                                  cursor: 'pointer',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                  display: 'block',
+                                  maxWidth: '100%',
+                                }}
+                                title={ev.nama_file}
+                              >
+                                {ev.nama_file}
+                              </button>
+                              <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                                v{ev.versi} • {formatDateIndo(ev.waktu_unggah)}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {ev?.catatan_temuan && (
+                          <div style={{ background: '#fff1f2', color: '#9f1239', borderLeft: '3px solid #f43f5e', borderRadius: 8, padding: '6px 10px', fontSize: 11.5 }}>
+                            <strong>Catatan SKI:</strong> {ev.catatan_temuan}
+                          </div>
+                        )}
+
+                        <div>
+                          <span
+                            style={{
+                              background: badge.bg,
+                              color: badge.color,
+                              border: `1px solid ${badge.border}`,
+                              borderRadius: 8,
+                              padding: '3.5px 10px',
+                              fontSize: 11.5,
+                              fontWeight: 700,
+                              display: 'inline-block',
+                            }}
+                          >
+                            {badge.label}
+                          </span>
+                        </div>
+
+                        <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          {lockAction ? (
+                            <span className="tag">Terkunci (Jatuh Tempo)</span>
+                          ) : !ev && perms?.can_create ? (
+                            <button
+                              type="button"
+                              className="btn sm"
+                              onClick={() =>
+                                setUploadTarget({
+                                  idJadwal: detail.schedule.id_jadwal,
+                                  idIndikator: ind.id_indikator,
+                                  namaModul: detail.modul.nama_modul,
+                                  deskripsiIndikator: ind.deskripsi_indikator,
+                                  inputType: ind.input_type || 'file',
+                                  isChangeMode: false,
+                                })
+                              }
+                            >
+                              Isi / Unggah
+                            </button>
+                          ) : ev?.status_eviden === 'r' && perms?.can_create ? (
+                            <button
+                              type="button"
+                              className="btn sm"
+                              onClick={() =>
+                                setUploadTarget({
+                                  idJadwal: detail.schedule.id_jadwal,
+                                  idIndikator: ind.id_indikator,
+                                  namaModul: detail.modul.nama_modul,
+                                  deskripsiIndikator: ind.deskripsi_indikator,
+                                  inputType: ind.input_type || 'file',
+                                  catatanTemuan: ev.catatan_temuan,
+                                  isChangeMode: false,
+                                })
+                              }
+                            >
+                              Tindak Lanjut
+                            </button>
+                          ) : ev && !['a', 'p', 'f', 's'].includes(ev.status_eviden) ? (
+                            <>
+                              {perms?.can_create && (
+                                <button
+                                  type="button"
+                                  className="btn o sm"
+                                  onClick={() =>
+                                    setUploadTarget({
+                                      idJadwal: detail.schedule.id_jadwal,
+                                      idIndikator: ind.id_indikator,
+                                      namaModul: detail.modul.nama_modul,
+                                      deskripsiIndikator: ind.deskripsi_indikator,
+                                      inputType: ind.input_type || 'file',
+                                      isChangeMode: true,
+                                    })
+                                  }
+                                >
+                                  Ubah Isian
+                                </button>
+                              )}
+                              {perms?.can_delete && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteEvidence(ev)}
+                                  style={{ background: 'none', border: 0, color: '#e11d48', fontWeight: 600, fontSize: 12, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                                >
+                                  <Trash2 size={13} /> Hapus
+                                </button>
+                              )}
+                            </>
+                          ) : null}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            ) : (
+              <div className="card">
+                <div className="tw">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>No</th>
+                        <th>Indikator Tagihan</th>
+                        <th>Eviden Terunggah</th>
+                        <th>Versi</th>
+                        <th>Waktu Unggah</th>
+                        <th>Status</th>
+                        <th>Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {displayInds.map((ind, idx) => {
+                        const ev = evMap.get(ind.id_indikator);
+                        const badge = getStatusBadge(ev);
+                        const canReviseOnLock =
+                          ev?.status_eviden === 'r' && !detail.schedule.is_locked;
+                        const lockAction = isLocked && !canReviseOnLock;
+
+                        return (
+                          <tr key={ind.id_indikator}>
+                            <td><strong>{idx + 1}</strong></td>
+                            <td>
+                              <strong>{ind.deskripsi_indikator}</strong>
+                              {ev?.catatan_temuan && (
+                                <div style={{ color: '#e11d48', fontSize: 11.5, marginTop: 3 }}>
+                                  <strong>Catatan SKI:</strong> {ev.catatan_temuan}
+                                </div>
+                              )}
+                            </td>
+                            <td>
+                              {ev ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewTarget(ev)}
+                                  style={{ border: 0, background: 'none', padding: 0, color: '#006a55', fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}
+                                >
+                                  {ev.nama_file}
+                                </button>
+                              ) : (
+                                <span style={{ color: '#94a3b8' }}>Belum ada</span>
+                              )}
+                            </td>
+                            <td>{ev ? `v${ev.versi}` : '-'}</td>
+                            <td>{ev ? formatDateIndo(ev.waktu_unggah) : '-'}</td>
+                            <td>
+                              <span
+                                style={{
+                                  background: badge.bg,
+                                  color: badge.color,
+                                  border: `1px solid ${badge.border}`,
+                                  borderRadius: 8,
+                                  padding: '3px 8px',
+                                  fontSize: 11.5,
+                                  fontWeight: 700,
+                                }}
+                              >
+                                {badge.label}
+                              </span>
+                            </td>
+                            <td>
+                              {lockAction ? (
+                                <span className="tag">Terkunci</span>
+                              ) : !ev && perms?.can_create ? (
+                                <button
+                                  type="button"
+                                  className="btn sm"
+                                  onClick={() =>
+                                    setUploadTarget({
+                                      idJadwal: detail.schedule.id_jadwal,
+                                      idIndikator: ind.id_indikator,
+                                      namaModul: detail.modul.nama_modul,
+                                      deskripsiIndikator: ind.deskripsi_indikator,
+                                      inputType: ind.input_type || 'file',
+                                      isChangeMode: false,
+                                    })
+                                  }
+                                >
+                                  Isi
+                                </button>
+                              ) : ev?.status_eviden === 'r' && perms?.can_create ? (
+                                <button
+                                  type="button"
+                                  className="btn sm"
+                                  onClick={() =>
+                                    setUploadTarget({
+                                      idJadwal: detail.schedule.id_jadwal,
+                                      idIndikator: ind.id_indikator,
+                                      namaModul: detail.modul.nama_modul,
+                                      deskripsiIndikator: ind.deskripsi_indikator,
+                                      inputType: ind.input_type || 'file',
+                                      catatanTemuan: ev.catatan_temuan,
+                                      isChangeMode: false,
+                                    })
+                                  }
+                                >
+                                  Tindak lanjut
+                                </button>
+                              ) : ev && !['a', 'p', 'f', 's'].includes(ev.status_eviden) ? (
+                                <div style={{ display: 'flex', gap: 6 }}>
+                                  {perms?.can_create && (
+                                    <button
+                                      type="button"
+                                      className="btn o sm"
+                                      onClick={() =>
+                                        setUploadTarget({
+                                          idJadwal: detail.schedule.id_jadwal,
+                                          idIndikator: ind.id_indikator,
+                                          namaModul: detail.modul.nama_modul,
+                                          deskripsiIndikator: ind.deskripsi_indikator,
+                                          inputType: ind.input_type || 'file',
+                                          isChangeMode: true,
+                                        })
+                                      }
+                                    >
+                                      Ubah
+                                    </button>
+                                  )}
+                                  {perms?.can_delete && (
+                                    <button
+                                      type="button"
+                                      className="btn o sm"
+                                      style={{ color: '#ef4444', borderColor: '#ef4444' }}
+                                      onClick={() => handleDeleteEvidence(ev)}
+                                    >
+                                      Hapus
+                                    </button>
+                                  )}
+                                </div>
+                              ) : null}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Right Side Panel: Aktivitas Modul */}
+          <aside className="upl-side-panel">
+            <div className="upl-side-tabs">
+              {(
+                [
+                  ['all', 'Semua'],
+                  ['upload', 'Upload'],
+                  ['activity', 'Aktivitas'],
+                ] as const
+              ).map(([tabKey, label]) => (
+                <button
+                  key={tabKey}
+                  type="button"
+                  className={`upl-side-tab-btn ${activityTab === tabKey ? 'active' : ''}`}
+                  onClick={() => setActivityTab(tabKey)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <div className="upl-sec-subtitle">PENGGUNA AKTIF</div>
+              <div className="upl-sec-title">Siapa saja yang terlibat?</div>
+              <div className="upl-avatar-stack">
+                {(() => {
+                  const uniqueUsers = Array.from(
+                    new Map(
+                      detail.activity_logs.map((l) => [l.nama_lengkap, l]),
+                    ).values(),
+                  );
+                  const shown = uniqueUsers.slice(0, 5);
+                  if (shown.length === 0 && profile) {
+                    return (
+                      <div
+                        className="upl-avatar-circle"
+                        style={{ background: '#006a55' }}
+                        title={profile.nama_lengkap}
+                      >
+                        {profile.nama_lengkap.slice(0, 2).toUpperCase()}
+                      </div>
+                    );
+                  }
+                  return shown.map((u, idx) => (
+                    <div
+                      key={u.nama_lengkap}
+                      className="upl-avatar-circle"
+                      style={{
+                        background:
+                          idx % 3 === 0
+                            ? '#006a55'
+                            : idx % 3 === 1
+                              ? '#0284c7'
+                              : '#d97706',
+                      }}
+                      title={`${u.nama_lengkap} (${u.role_saat_aksi})`}
+                    >
+                      {u.nama_lengkap.slice(0, 2).toUpperCase()}
+                    </div>
+                  ));
+                })()}
+              </div>
+              <div className="upl-avatar-more-text">
+                Unit: {detail.modul.nama_unit}
+              </div>
+            </div>
+
+            <div>
+              <div className="upl-sec-subtitle">RIWAYAT AKTIVITAS</div>
+              <div className="upl-timeline-wrap">
+                {filteredLogs.length === 0 ? (
+                  <div style={{ fontSize: 12, color: '#94a3b8', fontStyle: 'italic' }}>
+                    Belum ada riwayat aktivitas pada modul ini.
+                  </div>
+                ) : (
+                  filteredLogs.slice(0, 12).map((log) => (
+                    <div key={log.id_log} className="upl-timeline-item">
+                      <div className="upl-timeline-dot" />
+                      <div className="upl-timeline-head">
+                        {log.nama_lengkap} ({log.role_saat_aksi}) •{' '}
+                        {formatTimeShort(log.timestamp_aktivitas)}
+                      </div>
+                      <div className="upl-timeline-desc">{log.jenis_aksi}</div>
+                      {log.objek_target && (
+                        <div
+                          style={{
+                            marginTop: 3,
+                            display: 'inline-block',
+                            fontSize: 10.5,
+                            fontWeight: 600,
+                            color: '#475569',
+                            background: '#f1f5f9',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: 6,
+                            padding: '1px 7px',
+                            maxWidth: '100%',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                          title={log.objek_target}
+                        >
+                          {log.objek_target}
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        {uploadTarget && (
+          <EvidenceUploadModal
+            {...uploadTarget}
+            onClose={() => setUploadTarget(null)}
+            onSuccess={async (msg) => {
+              setUploadTarget(null);
+              setSuccessMessage(msg);
+              await loadDetail(selectedModuleId);
+              await loadCatalog();
+            }}
+          />
+        )}
+
+        {previewTarget && (
+          <EvidencePreviewModal
+            evidence={previewTarget}
+            canDownload={Boolean(perms?.can_download)}
+            onClose={() => setPreviewTarget(null)}
+          />
+        )}
+
+        {templatePreviewTarget && (
+          <TemplatePreviewModal
+            nama={templatePreviewTarget.nama}
+            previewEndpoint={`/evidence/modules/${detail.modul.id_modul}/template/preview?file=${encodeURIComponent(templatePreviewTarget.file)}`}
+            downloadEndpoint={`/evidence/modules/${detail.modul.id_modul}/template/download?file=${encodeURIComponent(templatePreviewTarget.file)}`}
+            onClose={() => setTemplatePreviewTarget(null)}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // =========================================================
+  // VIEW 1: KATALOG MODUL TUGAS EVIDEN (PERSIS LEGACY-V3)
+  // =========================================================
+  return (
+    <div className="upl-cat-wrap">
+      <div className="upl-cat-header">
+        <div className="upl-cat-crumb">Daftar Tugas / Laporan Eviden</div>
+        <h1 className="upl-cat-title">Daftar Modul Tugas Eviden</h1>
+      </div>
+
+      {errorMessage && <p className="notice" role="alert">{errorMessage}</p>}
+      {successMessage && <p className="tag ok" role="status">{successMessage}</p>}
+
+      <div className="upl-cat-toolbar">
+        <div className="upl-cat-left">
+          <div className="upl-cat-search-box">
+            <Search size={15} className="upl-cat-search-icon" />
+            <input
+              type="text"
+              className="upl-cat-search-input"
+              placeholder="Cari berkas atau indikator..."
+              value={catSearch}
+              onChange={(e) => setCatSearch(e.target.value)}
+            />
+          </div>
+
+          <div className="upl-cat-tabs">
+            <button
+              type="button"
+              className={`upl-cat-tab-btn ${catTab === 'all' ? 'active' : ''}`}
+              onClick={() => setCatTab('all')}
+            >
+              Semua ({catalogStats.totalCount})
+            </button>
+            <button
+              type="button"
+              className={`upl-cat-tab-btn ${catTab === 'revisi' ? 'active' : ''}`}
+              onClick={() => setCatTab('revisi')}
+            >
+              Perlu Revisi ({catalogStats.revisiCount})
+            </button>
+            <button
+              type="button"
+              className={`upl-cat-tab-btn ${catTab === 'belum_selesai' ? 'active' : ''}`}
+              onClick={() => setCatTab('belum_selesai')}
+            >
+              Belum Selesai ({catalogStats.belumSelesaiCount})
+            </button>
+            <button
+              type="button"
+              className={`upl-cat-tab-btn ${catTab === 'selesai' ? 'active' : ''}`}
+              onClick={() => setCatTab('selesai')}
+            >
+              Selesai ({catalogStats.selesaiCount})
+            </button>
+          </div>
+        </div>
+
+        <select
+          className="upl-modul-select"
+          aria-label="Pilih periode pengawasan"
+          value={catPeriodId}
+          onChange={(e) => setCatPeriodId(e.target.value)}
+        >
+          <option value="all">Semua Periode Pengawasan</option>
+          {periodOptions.map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {filteredCatalog.length === 0 ? (
+        <div style={{ background: '#fff', border: '1px dashed #cbd5e1', borderRadius: 14, padding: '48px 20px', textAlign: 'center', color: '#64748b' }}>
+          <div style={{ fontWeight: 700, color: '#1e293b', marginBottom: 4 }}>
+            Tidak Ada Modul Tugas Ditemukan
+          </div>
+          <div style={{ fontSize: 13 }}>
+            Coba ubah kata kunci pencarian atau ganti filter tab di atas.
+          </div>
+        </div>
+      ) : (
+        <div className="upl-cat-grid">
+          {filteredCatalog.map((mod) => {
+            const st = catalogStats.statsMap.get(mod.id_modul)!;
+            const isSelesai = st.statusKey === 'selesai';
+            const tenggat = formatDateIndo(mod.active_schedule?.tenggat_unggah);
+
+            return (
+              <div key={mod.id_modul} className="upl-task-card">
+                <div>
+                  <div className="upl-task-top">
+                    <div className="upl-task-titles">
+                      <div className="upl-task-title">{mod.nama_modul}</div>
+                      <div className="upl-task-code">{mod.nama_unit}</div>
+                    </div>
+                    <span className={`upl-task-badge ${st.badgeClass}`}>
+                      {st.badgeText}
+                    </span>
+                  </div>
+
+                  <div className="upl-task-prog-sec">
+                    <div className="upl-task-prog-labels">
+                      <span>
+                        {st.fulfilled}/{st.totalInd} Eviden Terpenuhi
+                      </span>
+                      <span>{st.pct}%</span>
+                    </div>
+                    <div className="upl-task-prog-track">
+                      <div
+                        className="upl-task-prog-fill"
+                        style={{ width: `${st.pct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="upl-task-deadline">Tenggat: {tenggat}</div>
+                </div>
+
+                <div>
+                  <button
+                    type="button"
+                    className={`upl-task-btn ${isSelesai ? 'selesai' : ''}`}
+                    onClick={() => setSelectedModuleId(mod.id_modul)}
+                  >
+                    Buka Tugas
+                  </button>
+                  {st.revisiNote && (
+                    <div className="upl-task-rev-note">{st.revisiNote}</div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

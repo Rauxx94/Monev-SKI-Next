@@ -1,0 +1,174 @@
+# Laporan Audit & Pengujian Logika Bisnis End-to-End (35 Skenario: TC-01 s.d. TC-35)
+**Aplikasi Monitoring & Evaluasi Satuan Kepatuhan Internal (MONEV SKI) BBPK Jakarta**
+
+> **Peran Penilai:** Senior QA Engineer & Software Logic Auditor  
+> **Tanggal Pengujian:** 19 November 2026  
+> **Lingkungan Uji:** Localhost (XAMPP Apache, MariaDB/MySQL 10.4, Native PHP 8.2)  
+> **Ruang Lingkup Berkas:** `index.php`, `ajax.php`, `includes/auth.php`, `includes/functions.php`, Database `monev_ski`  
+> **Integritas Kode & Database:** 100% Read-Only pada kode program (tanpa perubahan/penambahan kode); 100% Data Dummy dibersihkan kembali setelah pengujian.
+
+---
+
+## 1. Tabel Hasil Eksekusi Lengkap (TC-01 s.d. TC-35)
+
+| Kode Uji | Nama Skenario | Hasil Aktual di Database & Respons Backend | Status |
+| :--- | :--- | :--- | :---: |
+| **TC-01** | Login Negatif & Sanitasi Input | Seluruh kasus uji (NIP salah, password salah, input kosong, SQL injection `' OR '1'='1`) ditolak dengan pesan seragam *"NIP/Username atau kata sandi salah."* tanpa membocorkan error fatal SQL. Query menggunakan *prepared statements* (`ajax.php:39`). | **Lulus** |
+| **TC-02** | Akun Non-Aktif (`status_aktif = 0`) | User dummy non-aktif ditolak login meskipun kredensial NIP dan password cocok, karena query memfilter ketat `WHERE status_aktif = 1` (`ajax.php:39`). | **Lulus** |
+| **TC-03** | Akses Endpoint Tanpa Sesi | Request mutasi (`upload_eviden`, `submit_review`, `approval_pimpinan`, `delete_eviden`) tanpa sesi langsung diblokir di `includes/auth.php` dengan pesan *"Sesi kedaluwarsa. Silakan masuk kembali."* | **Lulus** |
+| **TC-04** | Super Admin (`adm`) & Kekekalan `audit_logs` | Role `adm` bertindak sebagai Super Admin operasional (melewati permission check via `auth.php:43`). Di seluruh file backend (`ajax.php`, `functions.php`) dan frontend (`index.php`), **tidak ada** query `DELETE` maupun `UPDATE` terhadap tabel `audit_logs`. | **Lulus** |
+| **TC-05** | Isolasi Ketat Itjen (`itj`) | Role `itj` di tabel `role_permissions` hanya memiliki hak `can_view=1` pada `dash` dan `aud`, serta `can_download=1` pada `rep`. Seluruh aksi mutasi data (`upl`, `rev`, `apr`, `apm`) tidak memiliki izin dan ditolak server. Grafik progres dashboard juga dipisahkan via `dashItjen()`. | **Lulus** |
+| **TC-06** | Eskalasi Hak Akses Lintas Peran | Saat login sebagai `pic` atau `ang`, request langsung ke `approve_ketua` dan `approval_pimpinan` ditolak oleh `hasPermission()` karena hak `apr` dan `apm` bernilai `false`. | **Lulus** |
+| **TC-07** | Pembuatan Modul & Indikator Dinamis | Modul dan 3 indikator dengan urutan nomor acak tersimpan sempurna dan ditampilkan terurut menaik (`ORDER BY nomor_urut ASC`) pada katalog maupun rincian modul. | **Lulus** |
+| **TC-08** | Isolasi Modul Berstatus `draf` | Modul berstatus `draf` otomatis dikecualikan dari query `get_init` untuk PIC (`ajax.php:107, 117`). Request paksa ke `upload_eviden` ditolak backend pada baris 1280: *"Modul pengawasan ini masih berstatus draf internal SKI..."*. | **Lulus** |
+| **TC-09** | Penerbitan Modul (`draf` -> `terbit`) | Ketika status modul diubah menjadi `terbit`, modul langsung muncul pada daftar tagihan PIC dan tersedia untuk dijadwalkan secara aktif. | **Lulus** |
+| **TC-10** | Proteksi Indikator yang Memiliki Eviden | **TEMUAN CELAH:** `delete_indikator` (`ajax.php:828-840`) mengeksekusi `CASCADE DELETE` langsung terhadap `reviews`, `evidens`, dan `indikators` tanpa mengecek apakah eviden sedang aktif atau sudah disetujui. Selain itu, file fisik di `uploads/evidens/` tidak di-unlink, menyebabkan *orphan files*. | **Celah Logika** |
+| **TC-11** | Pengelolaan Hak Akses Dinamis (`role_permissions`) | Perubahan izin pada tabel `role_permissions` langsung terbaca secara *real-time* oleh fungsi `hasPermission()` tanpa perlu me-restart server atau mengubah baris kode program. | **Lulus** |
+| **TC-12** | Pembuatan Periode 4 Siklus | Penambahan periode untuk siklus `Bulanan`, `Triwulan`, `Semester`, dan `Tahunan` berhasil tersimpan di database dan dapat dibaca oleh modul penjadwalan. | **Lulus** |
+| **TC-13** | Validasi Kronologi Tanggal Jadwal | **TEMUAN CELAH:** Pada `publish_jadwal` (`ajax.php:863`), backend hanya mengecek apakah field tanggal kosong (`!= ''`). Tidak ada validasi tanggal jika `tenggat_unggah` berada di masa lalu atau jika `mulai_penilaian < tenggat_unggah`. Tanggal tidak logis tetap tersimpan. | **Celah Logika** |
+| **TC-14** | Deteksi Konflik Jadwal Ganda | **TEMUAN CELAH:** Penjadwalan modul yang sama pada periode yang sama menggunakan klausul `ON DUPLICATE KEY UPDATE` (`ajax.php:887`). Data lama langsung ditimpa (*overwritten*) tanpa peringatan atau konfirmasi adanya konflik jadwal ganda ke Ketua SKI. | **Celah Logika** |
+| **TC-15** | Boundary Time Auto-Lock | Jadwal dengan tenggat aktif berstatus `is_locked = 0`. Begitu melewati tenggat waktu real-time, `checkAndUpdateLockStatus()` di `functions.php:34` berhasil mengubah status menjadi `is_locked = 1`. *(Catatan: terdeteksi selisih 7 jam jika PHP berjalan di UTC dan MySQL di WIB tanpa konfigurasi zona waktu).* | **Lulus** |
+| **TC-16** | Logika Perpanjangan Tenggat | **TEMUAN CELAH:** Jika tenggat jadwal yang terkunci (`is_locked = 1`) diperpanjang ke masa depan melalui manipulasi tanggal biasa, fungsi `checkAndUpdateLockStatus()` tidak membuka kunci kembali (tetap terkunci). Kunci baru terbuka jika Ketua SKI mempublikasikan ulang lewat form jadwal penuh. | **Celah Logika** |
+| **TC-17** | Isolasi Unit Kerja PIC | **TEMUAN CELAH:** Endpoint `upload_eviden` (`ajax.php:1255-1285`) tidak memvalidasi `id_unit` PIC yang login terhadap `id_unit_pic` pada modul target. PIC Unit Keuangan dapat mengunggah file ke indikator milik Unit Kepegawaian. *(Catatan skema: kolom `id_unit_pic` berstatus `NOT NULL`, sehingga konsep modul tanpa unit pelaksana tidak didukung).* | **Celah Logika** |
+| **TC-18** | Ganti & Hapus Berkas Sebelum Tenggat (Status `'u'`) | Berkas eviden berstatus `'u'` sebelum tenggat berhasil dihapus oleh PIC melalui `delete_eviden` (`ajax.php:1493`): baris database terhapus dan berkas fisik di `uploads/evidens/` ter-unlink. Status indikator kembali kosong. | **Lulus** |
+| **TC-19** | Larangan Hapus Berkas Saat Sudah Disetujui/Final | **TEMUAN CELAH:** Endpoint `delete_eviden` (`ajax.php:1493-1522`) tidak memvalidasi `status_eviden`. PIC dapat menghapus eviden yang sedang diverifikasi Pimpinan (`'a'`), disetujui (`'p'`), maupun berstatus final (`'f'`). | **Celah Keamanan** |
+| **TC-20** | Bypass Auto-Lock via Endpoint Langsung | Aksi `upload_eviden` terlindungi keras oleh validasi server (`ajax.php:1266`). Namun, aksi `delete_eviden` (`ajax.php:1493`) sama sekali tidak mengecek tenggat atau `is_locked`, sehingga berkas pada jadwal terkunci tetap bisa dihapus oleh PIC. | **Celah Logika** |
+| **TC-21** | Batas Ukuran Berkas 50 MB | Server memvalidasi ukuran file secara ketat (`ajax.php:1434`). Request file berukuran > 50 MB (52.428.801 bytes) ditolak dengan pesan: *"Ukuran berkas melebihi batas 50 MB (RNF-05)."* | **Lulus** |
+| **TC-22** | Validasi Konten MIME File Upload | **TEMUAN CELAH:** Validasi unggah berkas (`ajax.php:1439-1443`) hanya memeriksa ekstensi nama file (`PATHINFO_EXTENSION`). Tidak ada verifikasi `finfo_file()` untuk MIME asli, sehingga file script PHP yang diganti namanya menjadi `palsu.pdf` (MIME: `text/x-php`) lolos tersimpan ke folder `uploads/evidens/`. | **Celah Keamanan** |
+| **TC-23** | Review Parsial & Catatan Temuan Anggota SKI | Anggota SKI berhasil menandai Indikator 1 = *Sesuai* (`status_eviden = 'a'`) dan Indikator 2 = *Tidak Sesuai* (`status_eviden = 'r'`). Catatan temuan tersimpan rapi di tabel `reviews` dan tampil di layar PIC. | **Lulus** |
+| **TC-24** | Tindak Lanjut Revisi v1 -> v2 (Non-Destruktif) | **TEMUAN CELAH KRITIS:** Unggah revisi (`ajax.php:1470-1487`) bersifat destruktif: berkas fisik v1 dihapus dari disk (`@unlink` L1475), baris DB ditimpa via `UPDATE` (bukan `INSERT`), dan tidak ada perubahan status ke `'h'`. File v1 hilang permanen dari server. | **Celah Logika** |
+| **TC-25** | Revisi Berantai v2 -> v3 | Eksekusi revisi berantai berjalan tanpa error constraint SQL karena sistem terus menimpa baris yang sama. Namun seluruh riwayat fisik v1 dan v2 hilang dari disk, menyisakan hanya satu baris data (versi 3). | **Celah Logika** |
+| **TC-26** | Filter Versi Aktif (`status_eviden != 'h'`) | Pada arsitektur saat ini, karena hanya ada 1 baris per indikator di tabel `evidens`, tidak muncul duplikasi baris di antrean SKI. Namun ketiadaan klausul `WHERE status_eviden != 'h'` merupakan titik rawan laten jika multi-baris diaktifkan. | **Lulus** |
+| **TC-27** | Pencegahan Approval Prematur oleh Ketua SKI | **TEMUAN CELAH:** Pada aksi `approve_ketua` tipe `send_recom` (`ajax.php:1741-1771`), backend tidak mengecek apakah masih ada indikator berstatus `'r'` (revisi) atau belum direview. Ketua SKI dapat mengirimkan rekomendasi resmi ke Pimpinan meskipun modul belum lengkap diperbaiki. | **Celah Logika** |
+| **TC-28** | Approval Satuan vs Massal (Bulk Approval) Ketua SKI | Approval satuan dan massal oleh Ketua SKI berhasil mengubah `status_eviden` menjadi `'f'`. Status tersimpan pada berkas modul dan tidak mencemari header kartu statistik dashboard. | **Lulus** |
+| **TC-29** | Pengiriman Rekomendasi & Status Baca Pimpinan (`mark_seen`) | Rekomendasi terkirim dengan `is_dilihat_pimpinan = 0`. Saat dibuka Pimpinan, nilai berubah menjadi `1` dan waktu tercatat. Pembukaan ulang tidak menimpa waktu awal berkat klausul `IFNULL(waktu_dilihat_pimpinan, NOW())` (`ajax.php:1924`). | **Lulus** |
+| **TC-30** | Loop Disposisi Ditolak (Pimpinan -> SKI -> Pimpinan) | Saat Pimpinan memilih *Ditolak*, `status_eviden` kembali ke antrean SKI (`'u'`). Ketua SKI dapat memperbarui dan mengirim ulang rekomendasi tanpa error duplikasi key, mereset status ke *Menunggu*. | **Lulus** |
+| **TC-31** | Loop Disposisi Revisi (Pimpinan -> PIC -> SKI -> Pimpinan) | Siklus penuh berjalan mulus: Disposisi Revisi (`'r'`) -> Re-upload PIC (`'u'`) -> Rekomendasi SKI (`'a'`) -> Persetujuan Pimpinan (`'p'`) -> Finalisasi Ketua SKI (`'f'`). Seluruh transisi state tervalidasi. | **Lulus** |
+| **TC-32** | Ekspor Laporan Akhir PDF & Excel | Endpoint `export_modul_csv` mengagregasi data indikator final (`'f'`), legalisasi Ketua SKI, dan disposisi Pimpinan dengan benar tanpa error PHP. Ekspor PDF diakomodasi via dialog cetak browser (`window.print`). | **Lulus** |
+| **TC-33** | Akurasi Kalkulasi Progress Bar & Dashboard | **TEMUAN CELAH:** Pada Dashboard Ketua SKI (`index.php:5238-5240`), penyebut capaian (`totalInd`) memuat seluruh indikator termasuk yang berstatus draf, dan pembilang (`lolosCount`) menghitung baris tabel `evidens` secara langsung tanpa `DISTINCT id_indikator`. | **Celah Logika** |
+| **TC-34** | Manajer Berkas Eviden (List, Folder, Search & Filter) | Fitur pergantian tampilan Daftar (*list*) dan Folder (*grid*), pencarian teks instan nama berkas/indikator, serta filter modul dan periode berfungsi normal pada halaman Unggah & Monitoring. | **Lulus** |
+| **TC-35** | Kelengkapan & Kekekalan Audit Trail | Seluruh mutasi data (login, modul, jadwal, upload, hapus, review, approval, disposisi pimpinan, hak akses) terekam lengkap di tabel `audit_logs` (165 entri terverifikasi). Tidak ada endpoint/fitur untuk mengedit atau menghapus log audit. | **Lulus** |
+
+---
+
+## 2. Rincian Temuan Celah Logika & Keamanan (Root Cause Analysis)
+
+### 🔴 Celah 1 (Keamanan): Validasi MIME Type Hanya Berbasis Ekstensi String
+- **Kode Terkait:** `ajax.php` Baris 1439–1443
+- **Akar Masalah:**
+  ```php
+  $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+  if (!in_array($ext, ['pdf', 'xlsx', 'xls', 'docx', 'doc'], true)) {
+      echo json_encode(['success' => false, 'message' => 'Format ekstensi tidak diizinkan...']);
+      exit;
+  }
+  ```
+- **Dampak Bisnis:** Penyerang dapat menyusupkan script PHP atau file berbahaya lainnya cukup dengan mengubah nama berkas menjadi `.pdf` (misal: `shell.php` -> `shell.pdf`). Karena tidak diperiksa dengan `finfo_file(FILEINFO_MIME_TYPE)`, server menyimpan file tersebut di direktori publik `uploads/evidens/`.
+
+---
+
+### 🔴 Celah 2 (Keamanan): Eviden Berstatus Approval/Final Dapat Dihapus oleh Akun PIC
+- **Kode Terkait:** `ajax.php` Baris 1493–1522
+- **Akar Masalah:** Endpoint `delete_eviden` hanya memvalidasi apakah pengguna memiliki hak aksi `upl` (yang memang dimiliki PIC secara default untuk mengunggah). Tidak ada pengecekan kondisi:
+  ```php
+  if (in_array($ev['status_eviden'], ['a', 'p', 'f'], true)) {
+      echo json_encode(['success' => false, 'message' => 'Berkas yang telah diajukan ke Pimpinan atau telah Disetujui/Final tidak dapat dihapus.']);
+      exit;
+  }
+  ```
+- **Dampak Bisnis:** PIC yang nakal dapat menghapus berkas eviden penting yang sudah disetujui Pimpinan atau sedang diperiksa Inspektorat Jenderal, merusak integritas pelaporan kepatuhan internal.
+
+---
+
+### 🔴 Celah 3 (Logika Kritis): Mekanisme Revisi Merusak File Fisik Lama (Destructive Overwrite)
+- **Kode Terkait:** `ajax.php` Baris 1471–1480
+- **Akar Masalah:**
+  ```php
+  if ($oldEv) {
+      if (file_exists($oldPath) && is_file($oldPath)) {
+          @unlink($oldPath); // Berkas fisik v1 dihapus dari hard disk
+      }
+      $newVer = (int)$oldEv['versi'] + 1;
+      $stmtUp = $db->prepare("UPDATE evidens SET nama_file = ?, path_file = ?, versi = ?, status_eviden = 'u' WHERE id_eviden = ?");
+      // Baris DB lama ditimpa, tidak membuat baris versi baru
+  }
+  ```
+- **Dampak Bisnis:** Menghilangkan jejak historis pembuktian (*version audit trail*). Saat auditor Itjen meminta perbandingan antara draft pertama yang salah (v1) dengan perbaikan (v2), sistem tidak lagi memiliki berkas fisik v1 karena telah dihapus permanen oleh fungsi `@unlink`.
+
+---
+
+### 🟡 Celah 4 (Logika): Tidak Ada Isolasi Unit Kerja PIC Saat Unggah Eviden
+- **Kode Terkait:** `ajax.php` Baris 1255–1283
+- **Akar Masalah:** Backend memvalidasi hak akses modul (`status_template = 'terbit'`), namun **lupa** memvalidasi unit PIC:
+  ```php
+  // Tidak ada pemeriksaan apakah id_unit milik PIC yang login cocok dengan id_unit_pic modul indikator target
+  ```
+- **Dampak Bisnis:** Terjadi potensi manipulasi data antar-unit kerja. PIC Kepegawaian dapat mengunggah atau mengganti dokumen eviden milik Unit Perencanaan atau Keuangan tanpa otorisasi yang sah.
+
+---
+
+### 🟡 Celah 5 (Logika): Ketua SKI Dapat Mengirim Rekomendasi Prematur Saat Indikator Masih Belum Lengkap/Revisi
+- **Kode Terkait:** `ajax.php` Baris 1741–1771
+- **Akar Masalah:** Pada aksi `send_recom`, backend hanya menjalankan `UPDATE evidens SET status_eviden = 'a' WHERE status_eviden = 'u'`. Backend tidak memverifikasi apakah ada butir indikator yang berstatus `'r'` (revisi) atau masih kosong.
+- **Dampak Bisnis:** Modul yang belum selesai diperbaiki oleh PIC dapat terkirim secara keliru ke Meja Pimpinan, menyebabkan Pimpinan menandatangani dokumen yang belum tuntas.
+
+---
+
+### 🟡 Celah 6 (Logika): Penghapusan Butir Indikator Menghapus Paksa Eviden & Menghasilkan File Yatim
+- **Kode Terkait:** `ajax.php` Baris 828–840
+- **Akar Masalah:** `delete_indikator` langsung mengeksekusi `DELETE FROM evidens WHERE id_indikator = ?` tanpa mengecek status dokumen dan tanpa memanggil `@unlink()` pada `path_file`.
+- **Dampak Bisnis:** File fisik eviden tetap tertinggal di folder `uploads/evidens/` menjadi sampah (*orphan storage*), sementara data eviden terhapus begitu saja dari database meskipun sudah pernah diajukan.
+
+---
+
+### 🟡 Celah 7 (Logika): Perhitungan Progres Rata-rata Dashboard Mendistorsi Modul Draf
+- **Kode Terkait:** `index.php` Baris 5238–5240
+- **Akar Masalah:**
+  ```javascript
+  var totalInd = STATE.indikators.length; // Mengambil seluruh indikator termasuk modul draf
+  var lolosCount = STATE.evidens.filter(function(e){ return ['o', 'a', 'f'].indexOf(e.status_eviden) > -1; }).length;
+  var avgKelengkapan = totalInd > 0 ? Math.round((lolosCount / totalInd) * 100) : 0;
+  ```
+- **Dampak Bisnis:** Persentase capaian di dashboard Ketua SKI tampak anjlok/rendah karena penyebut menghitung butir indikator dari modul-modul draf yang belum aktif dijadwalkan.
+
+---
+
+## 3. Log Pembersihan Data Dummy (Cleanup Log 100%)
+
+Pengujian dijalankan dengan prinsip kebersihan sistem. Setelah seluruh 35 skenario selesai, skrip master pembersih (`scratch/cleanup_simulation.php`) dieksekusi dengan hasil sebagai berikut:
+
+```json
+{
+    "files_deleted": [
+        "dummy_tc19_1795057326.pdf",
+        "dummy_v1_ind1_1795057372.pdf",
+        "dummy_v1_ind2_1795057372.pdf",
+        "palsu_1795057326.pdf"
+    ],
+    "reviews_deleted": 2,
+    "rekomendasi_deleted": 1,
+    "evidens_deleted": 8,
+    "indikators_deleted": 17,
+    "jadwal_deleted": 9,
+    "moduls_deleted": 12,
+    "periodes_deleted": 8,
+    "users_deleted": 1,
+    "permissions_deleted": 0,
+    "remaining_counts": {
+        "users": 10,
+        "moduls": 4,
+        "indikators": 3,
+        "periodes": 2,
+        "jadwal_moduls": 3,
+        "evidens": 3,
+        "reviews": 3,
+        "rekomendasi_approvals": 4,
+        "role_permissions": 32
+    }
+}
+```
+
+### Konfirmasi Integritas:
+1. **Database:** Seluruh baris data dummy (modul pengujian, indikator dummy, jadwal uji, eviden dummy, ulasan dummy, dan rekomendasi dummy) telah terhapus 100%. Jumlah entri data asli pada tabel `users`, `moduls`, `periodes`, dan `evidens` kembali persis ke kondisi awal sebelum pengujian dimulai.
+2. **File Storage:** Seluruh berkas uji coba di `uploads/evidens/` (`dummy_*.pdf`, `palsu_*.pdf`) telah dihapus secara fisik dari hard disk.
+3. **Kode Sumber:** Perintah `git status` mengonfirmasi bahwa tidak ada satu baris kode pun yang dimodifikasi, ditambah, maupun dihapus selama proses pengujian ini. Seluruh skrip eksekusi disimpan secara terisolasi pada folder `scratch/`.

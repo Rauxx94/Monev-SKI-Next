@@ -1,0 +1,212 @@
+'use client';
+
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Pencil, Plus, Trash2, X } from 'lucide-react';
+import BackButton from '@/components/common/BackButton';
+import { useAppProfile } from '@/components/layout/AppShell';
+import { apiRequest } from '@/lib/api';
+import type { UnitRecord } from '@/types/master-data';
+
+export default function UnitsPage() {
+  const profile = useAppProfile();
+  const permissions = profile?.permissions.usr;
+  const [units, setUnits] = useState<UnitRecord[]>([]);
+  const [name, setName] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+
+  const loadUnits = useCallback(async () => {
+    try {
+      setUnits(await apiRequest<UnitRecord[]>('/units'));
+    } catch (error: unknown) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Gagal memuat data unit kerja.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest<UnitRecord[]>('/units')
+      .then((data) => {
+        if (active) setUnits(data);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Gagal memuat data unit kerja.',
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const resetForm = () => {
+    setName('');
+    setEditingId(null);
+    setSuccessMessage('');
+  };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    setErrorMessage('');
+    setSuccessMessage('');
+    try {
+      const path = editingId ? `/units/${editingId}` : '/units';
+      await apiRequest<UnitRecord>(path, {
+        method: editingId ? 'PATCH' : 'POST',
+        body: JSON.stringify({ nama_unit: name.trim() }),
+      });
+      const message =
+        editingId ? 'Unit kerja berhasil diperbarui.' : 'Unit kerja berhasil ditambahkan.';
+      resetForm();
+      setSuccessMessage(message);
+      await loadUnits();
+    } catch (error: unknown) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Gagal menyimpan unit kerja.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async (unit: UnitRecord) => {
+    if (!window.confirm(`Hapus unit kerja "${unit.nama_unit}"?`)) return;
+    setErrorMessage('');
+    setSuccessMessage('');
+    try {
+      await apiRequest<UnitRecord>(`/units/${unit.id_unit}`, { method: 'DELETE' });
+      setSuccessMessage('Unit kerja berhasil dihapus.');
+      await loadUnits();
+    } catch (error: unknown) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Gagal menghapus unit kerja.',
+      );
+    }
+  };
+
+  return (
+    <div className="page-stack">
+      <header className="hero">
+        <div>
+          <h1>Unit Kerja</h1>
+          <p>Pengelolaan master unit kerja/departemen BBPK Jakarta.</p>
+        </div>
+        <BackButton />
+      </header>
+
+      {errorMessage && <p className="notice" role="alert">{errorMessage}</p>}
+      {successMessage && <p className="tag ok" role="status">{successMessage}</p>}
+
+      {(permissions?.can_create || permissions?.can_edit) && (
+        <section className="card">
+          <h2 className="mb-4 text-base font-bold text-slate-800">
+            {editingId ? 'Ubah Unit Kerja' : 'Tambah Unit Kerja'}
+          </h2>
+          <form className="form-grid" onSubmit={submit}>
+            <div className="field">
+              <label htmlFor="unit-name">Nama unit kerja</label>
+              <input
+                id="unit-name"
+                maxLength={100}
+                minLength={2}
+                required
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                className="btn"
+                disabled={saving || (editingId ? !permissions?.can_edit : !permissions?.can_create)}
+                type="submit"
+              >
+                {editingId ? <Pencil size={15} /> : <Plus size={16} />}
+                {saving ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Tambah Unit'}
+              </button>
+              {editingId && (
+                <button className="btn o" onClick={resetForm} type="button">
+                  <X size={15} />
+                  Batal
+                </button>
+              )}
+            </div>
+          </form>
+        </section>
+      )}
+
+      <section className="card">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="text-base font-bold text-slate-800">Daftar Unit Kerja</h2>
+          <span className="tag">{units.length} unit</span>
+        </div>
+        {loading ? (
+          <p className="empty-state">Memuat daftar unit kerja...</p>
+        ) : units.length === 0 ? (
+          <p className="empty-state">Belum ada data unit kerja.</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Nama Unit</th>
+                  <th className="w-40">Tindakan</th>
+                </tr>
+              </thead>
+              <tbody>
+                {units.map((unit) => (
+                  <tr key={unit.id_unit}>
+                    <td className="font-semibold text-slate-700">{unit.nama_unit}</td>
+                    <td>
+                      <div className="flex gap-2">
+                        {permissions?.can_edit && (
+                          <button
+                            aria-label={`Ubah ${unit.nama_unit}`}
+                            className="btn o min-h-8 px-2 py-1 text-xs"
+                            onClick={() => {
+                              setName(unit.nama_unit);
+                              setEditingId(unit.id_unit);
+                              setSuccessMessage('');
+                            }}
+                            type="button"
+                          >
+                            <Pencil size={14} />
+                            Ubah
+                          </button>
+                        )}
+                        {permissions?.can_delete && (
+                          <button
+                            aria-label={`Hapus ${unit.nama_unit}`}
+                            className="btn danger min-h-8 px-2 py-1 text-xs"
+                            onClick={() => void remove(unit)}
+                            type="button"
+                          >
+                            <Trash2 size={14} />
+                            Hapus
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

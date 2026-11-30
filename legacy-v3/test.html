@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Master Modul & Template - MONEV SKI BBPK Jakarta</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .no-scrollbar::-webkit-scrollbar {
+            height: 6px;
+        }
+
+        .no-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 999px;
+        }
+
+        .no-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 999px;
+        }
+
+        .no-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 text-slate-800 font-sans antialiased">
+
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+
+        <!-- 1. HEADER HALAMAN & TOMBOL AKSI UTAMA -->
+        <div
+            class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                    <span
+                        class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-[#E6F6F2] text-teal-700 border border-teal-200">
+                        Master Modul & Template
+                    </span>
+                    <span id="header-kode" class="px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-700">
+                        MODUL 05
+                    </span>
+                    <span id="header-status"
+                        class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                        Status: Draf (Belum Tampil ke PIC)
+                    </span>
+                </div>
+
+                <div class="flex items-center gap-2 max-w-xl">
+                    <input type="text" id="input-nama-modul" oninput="ubahNamaModul(this.value)"
+                        class="text-xl sm:text-2xl font-bold text-slate-900 bg-transparent border-b-2 border-transparent hover:border-slate-200 focus:border-teal-600 focus:outline-none w-full transition py-0.5"
+                        title="Klik untuk mengubah nama modul">
+                    <i class="fa-solid fa-pen text-xs text-slate-400"></i>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button onclick="resetDataAwal()"
+                    class="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-xl text-xs font-semibold transition"
+                    title="Kembalikan data ke contoh bawaan">
+                    <i class="fa-solid fa-rotate-left mr-1"></i> Reset
+                </button>
+                <button onclick="simpanStatus('draft')"
+                    class="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition">
+                    <i class="fa-regular fa-floppy-disk mr-1.5 text-slate-500"></i> Simpan Draf
+                </button>
+                <button onclick="simpanStatus('terbit')"
+                    class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
+                    <i class="fa-solid fa-paper-plane mr-1.5"></i> Terbitkan ke PIC (RF-07)
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. BAR HORIZONTAL PILIHAN 9 MODUL -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4">
+            <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <i class="fa-solid fa-layer-group text-teal-600 mr-1.5"></i> Level 1 — Pilih Modul Pengawasan:
+                </span>
+                <button onclick="tambahModul()"
+                    class="text-xs bg-[#E6F6F2] hover:bg-teal-600 text-teal-800 hover:text-white border border-teal-200 px-3 py-1.5 rounded-lg font-bold transition">
+                    <i class="fa-solid fa-plus mr-1"></i> Tambah Modul Baru
+                </button>
+            </div>
+
+            <div id="bar-daftar-modul" class="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
+                <!-- Pill 9 Modul dirender otomatis oleh JS -->
+            </div>
+        </div>
+
+        <!-- 3. PANEL HIERARKI DOKUMEN: LEVEL 2 (FILE) & LEVEL 3 (SHEET / TAB EXCEL) -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+
+            <!-- Level 2: Daftar File di Dalam Folder Modul -->
+            <div class="bg-[#E6F6F2]/70 border-b border-teal-200/80 p-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
+                    <span class="text-xs font-bold uppercase tracking-wider text-teal-900">
+                        <i class="fa-regular fa-folder-open text-teal-700 mr-1.5"></i> Level 2 — File Dokumen di Dalam
+                        Modul Ini:
+                    </span>
+                    <button onclick="tambahSubFile()"
+                        class="self-start sm:self-auto text-xs bg-teal-600 hover:bg-teal-700 text-white px-3 py-1.5 rounded-lg font-semibold shadow-sm transition">
+                        + Tambah File Baru
+                    </button>
+                </div>
+
+                <div id="daftar-tab-subfile" class="flex flex-wrap gap-2">
+                    <!-- Tab File dirender JS -->
+                </div>
+            </div>
+
+            <!-- Level 3: Tab Sheet di Dalam File Excel Terpilih -->
+            <div class="bg-slate-100/80 px-4 pt-3 pb-0 border-b border-slate-200">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                    <div class="flex items-center gap-2 flex-1 min-w-0">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                            <i class="fa-solid fa-table-cells text-emerald-600 mr-1"></i> Level 3 — Tab / Sheet di File:
+                        </span>
+                        <input type="text" id="input-nama-subfile" oninput="ubahNamaSubFile(this.value)"
+                            class="text-xs font-bold text-teal-900 bg-white border border-slate-300 rounded-md px-2.5 py-1 w-full max-w-md focus:border-teal-600 focus:outline-none"
+                            title="Ubah nama file dokumen">
+                    </div>
+                    <button onclick="tambahSheet()"
+                        class="self-start sm:self-auto text-[11px] bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 px-2.5 py-1 rounded-md font-bold transition">
+                        + Tambah Tab / Sheet
+                    </button>
+                </div>
+
+                <!-- Bar Tab ala Spreadsheet -->
+                <div id="daftar-tab-sheet" class="flex items-end gap-1 overflow-x-auto no-scrollbar pt-1">
+                    <!-- Tab Sheet dirender JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. WORKSPACE UTAMA: KIRI (EDITOR SKI) | KANAN (LIVE PREVIEW PIC) -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+
+            <!-- KOLOM KIRI (7/12): EDITOR PERTANYAAN & INDIKATOR PADA SHEET AKTIF -->
+            <div class="xl:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+                <div
+                    class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-100 pb-4 mb-4">
+                    <div class="flex-1">
+                        <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">
+                            Nama Tab / Sheet Aktif:
+                        </label>
+                        <div class="flex items-center gap-2">
+                            <span
+                                class="px-2.5 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold">
+                                <i class="fa-solid fa-file-excel"></i>
+                            </span>
+                            <input type="text" id="input-nama-sheet" oninput="ubahNamaSheet(this.value)"
+                                class="w-full font-bold text-slate-800 bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 focus:outline-none transition">
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="tambahItem('bab')"
+                            class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-semibold transition">
+                            + Bab / Kategori
+                        </button>
+                        <button onclick="tambahItem('soal')"
+                            class="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-semibold transition">
+                            + Pertanyaan / Indikator
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Daftar Kartu Editor Baris -->
+                <div id="editor-baris-container" class="space-y-3">
+                    <!-- Dirender oleh JS -->
+                </div>
+
+                <!-- Footer Ringkasan Bobot Sheet -->
+                <div
+                    class="mt-5 pt-3.5 border-t border-slate-100 flex justify-between items-center text-xs text-slate-500">
+                    <span id="info-jumlah-soal" class="font-medium">0 Butir Indikator di Sheet Ini</span>
+                    <span>Total Bobot Sheet: <strong id="total-bobot-sheet"
+                            class="text-teal-700 text-sm font-extrabold">0.00</strong></span>
+                </div>
+            </div>
+
+            <!-- KOLOM KANAN (5/12): LIVE PREVIEW TAMPILAN DI LAYAR PIC -->
+            <div
+                class="xl:col-span-5 bg-white rounded-2xl border-2 border-dashed border-teal-200 shadow-sm overflow-hidden sticky top-6">
+                <div class="bg-teal-700 text-white px-4 py-3 flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-eye text-teal-200"></i>
+                        <span class="text-xs font-bold uppercase tracking-wider">Live Preview: Layar PIC</span>
+                    </div>
+                    <span class="text-[10px] bg-teal-800/80 border border-teal-500/40 px-2 py-0.5 rounded-full">Otomatis
+                        Update</span>
+                </div>
+
+                <div class="p-4 bg-[#E6F6F2]/50 border-b border-slate-200">
+                    <p class="text-[11px] font-semibold text-teal-700" id="preview-nama-file">File: KKR Reviu Laporan
+                        Kinerja Tingkat Satker_Uker.xlsx</p>
+                    <p class="text-xs font-bold text-slate-800 mt-0.5" id="preview-judul-sheet">Tab Sheet: Checklist</p>
+                </div>
+
+                <div class="p-4 max-h-[68vh] overflow-y-auto space-y-3" id="live-preview-container">
+                    <!-- Preview dirender otomatis setiap SKI mengetik -->
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        function esc(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        // Struktur Data 4 Level: Modul -> subFiles (File) -> sheets (Tab Excel) -> items (Bab & Soal)
+        const defaultModules = [
+            {
+                kode: "MODUL 01", nama: "Evaluasi PBJ", status: "draft",
+                subFiles: [
+                    {
+                        nama: "Kertas Kerja PBJ.xlsx",
+                        sheets: [
+                            {
+                                nama: "Perencanaan & SIRUP",
+                                items: [
+                                    { jenis: "bab", nomor: "A", teks: "PERENCANAAN PENGADAAN" },
+                                    {
+                                        jenis: "soal", nomor: "1.1",
+                                        teks: "Apakah seluruh paket pengadaan telah diumumkan pada aplikasi SIRUP LKPP?",
+                                        panduan: "Lampirkan tangkapan layar (screenshot) rekap SIRUP yang disahkan PPK.",
+                                        tipeInput: "ya_tidak", bobot: 5, wajibEviden: true, opsi: []
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                kode: "MODUL 02", nama: "Penilaian PIPK", status: "draft",
+                subFiles: [
+                    {
+                        nama: "Matriks PIPK.xlsx",
+                        sheets: [
+                            {
+                                nama: "Identifikasi Risiko",
+                                items: [
+                                    { jenis: "bab", nomor: "I", teks: "PENGENDALIAN TINGKAT ENTITAS & TRANSAKSI" },
+                                    {
+                                        jenis: "soal", nomor: "1.1",
+                                        teks: "Uraikan pengendalian utama untuk mencegah kesalahan pembebanan akun belanja.",
+                                        panduan: "Sesuaikan dengan matriks risiko PIPK.",
+                                        tipeInput: "teks", bobot: 0, wajibEviden: true, opsi: []
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            { kode: "MODUL 03", nama: "Mitigasi Risiko", status: "draft", subFiles: [{ nama: "Register Risiko.xlsx", sheets: [{ nama: "Profil Risiko", items: [] }] }] },
+            { kode: "MODUL 04", nama: "Kepatuhan LHKPN", status: "draft", subFiles: [{ nama: "Rekap LHKPN.xlsx", sheets: [{ nama: "Daftar Wajib Lapor", items: [] }] }] },
+            {
+                kode: "MODUL 05", nama: "KKR Kinerja", status: "draft",
+                subFiles: [
+                    {
+                        nama: "KKR Reviu Laporan Kinerja Tingkat Satker_Uker.xlsx",
+                        sheets: [
+                            {
+                                nama: "Checklist",
+                                items: [
+                                    { jenis: "bab", nomor: "I", teks: "KELENGKAPAN DOKUMEN REVIU LAPORAN KINERJA" },
+                                    {
+                                        jenis: "soal", nomor: "1.1",
+                                        teks: "Tersedia dokumen Perjanjian Kinerja (PK) Tahun Berjalan beserta perubahannya (revisi) yang telah ditandatangani.",
+                                        panduan: "Unggah file PDF Perjanjian Kinerja BBPK Jakarta yang telah disahkan.",
+                                        tipeInput: "ya_tidak", bobot: 5, wajibEviden: true, opsi: []
+                                    },
+                                    {
+                                        jenis: "soal", nomor: "1.2",
+                                        teks: "Tersedia draf final Laporan Kinerja (LKj) Satker/Unit Kerja dan data dukung capaian dari aplikasi e-Performance.",
+                                        panduan: "Unggah draf LKj (Word/PDF) dan rekap ekspor e-Performance.",
+                                        tipeInput: "ya_tidak", bobot: 5, wajibEviden: true, opsi: []
+                                    },
+                                    { jenis: "bab", nomor: "II", teks: "KESESUAIAN FORMAT & SISTEMATIKA PENYAJIAN" },
+                                    {
+                                        jenis: "soal", nomor: "2.1",
+                                        teks: "Sistematika penyajian LKj telah memuat Bab I (Pendahuluan), Bab II (Perencanaan & PK), Bab III (Akuntabilitas Kinerja), dan Bab IV (Penutup).",
+                                        panduan: "Periksa kesesuaian struktur bab dengan PermenPAN-RB No. 53 Tahun 2014.",
+                                        tipeInput: "pilihan_ganda", bobot: 10, wajibEviden: false,
+                                        opsi: [
+                                            { label: "Lengkap & Sesuai Sistematika", nilai: 10 },
+                                            { label: "Sebagian Bab Belum Lengkap", nilai: 5 },
+                                            { label: "Tidak Sesuai Format", nilai: 0 }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                nama: "KKR 1",
+                                items: [
+                                    { jenis: "bab", nomor: "A", teks: "PENELITIAN KESELARASAN PERENCANAAN KINERJA" },
+                                    {
+                                        jenis: "soal", nomor: "1.1",
+                                        teks: "Rumusan Sasaran Kegiatan dan Indikator Kinerja pada LKj telah 100% sama dengan yang tertuang dalam Perjanjian Kinerja (PK).",
+                                        panduan: "Bandingkan redaksi indikator pada matriks PK dengan tabel capaian di Bab III LKj.",
+                                        tipeInput: "ya_tidak", bobot: 10, wajibEviden: true, opsi: []
+                                    },
+                                    {
+                                        jenis: "soal", nomor: "1.2",
+                                        teks: "Target kinerja pada LKj telah sesuai dengan target yang ditetapkan dalam PK dan RKT tahun berjalan.",
+                                        panduan: "Pastikan tidak ada perbedaan angka target (persentase/jumlah peserta).",
+                                        tipeInput: "pilihan_ganda", bobot: 10, wajibEviden: false,
+                                        opsi: [
+                                            { label: "Seluruh Target Selaras (100%)", nilai: 10 },
+                                            { label: "Terdapat Perbedaan Minor", nilai: 5 },
+                                            { label: "Target Tidak Selaras", nilai: 0 }
+                                        ]
+                                    },
+                                    {
+                                        jenis: "soal", nomor: "1.3",
+                                        teks: "Uraian catatan penelitian apabila ditemukan ketidaksesuaian indikator atau definisi operasional (DO).",
+                                        panduan: "Isi 'Nihil' jika seluruh indikator sudah selaras.",
+                                        tipeInput: "teks", bobot: 0, wajibEviden: false, opsi: []
+                                    }
+                                ]
+                            },
+                            {
+                                nama: "KKR 2",
+                                items: [
+                                    { jenis: "bab", nomor: "B", teks: "PENGUJIAN KEANDALAN DATA & CAPAIAN KINERJA" },
+                                    {
+                                        jenis: "soal", nomor: "2.1",
+                                        teks: "Perhitungan realisasi capaian kinerja telah menggunakan formula pengukuran yang tepat sesuai Definisi Operasional (DO).",
+                                        panduan: "Lampirkan kertas kerja rekapitulasi data mentah penghitungan capaian.",
+                                        tipeInput: "ya_tidak", bobot: 15, wajibEviden: true, opsi: []
+                                    },
+                                    {
+                                        jenis: "soal", nomor: "2.2",
+                                        teks: "Rata-rata persentase capaian Indikator Kinerja Kegiatan (IKK) unit kerja pada periode pelaporan (%).",
+                                        panduan: "Masukkan angka desimal menggunakan titik (contoh: 96.45).",
+                                        tipeInput: "angka", bobot: 0, wajibEviden: true, opsi: []
+                                    },
+                                    {
+                                        jenis: "soal", nomor: "2.3",
+                                        teks: "LKj telah menyajikan perbandingan realisasi kinerja tahun berjalan dengan realisasi tahun sebelumnya dan target akhir Renstra.",
+                                        panduan: "Cek kelengkapan tabel tren capaian multi-tahun pada Bab III LKj.",
+                                        tipeInput: "pilihan_ganda", bobot: 10, wajibEviden: false,
+                                        opsi: [
+                                            { label: "Disajikan Lengkap dengan Analisis Tren", nilai: 10 },
+                                            { label: "Disajikan Tanpa Analisis", nilai: 5 },
+                                            { label: "Tidak Disajikan", nilai: 0 }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                nama: "KK 3",
+                                items: [
+                                    { jenis: "bab", nomor: "C", teks: "ANALISIS AKUNTABILITAS & EFISIENSI ANGGARAN" },
+                                    {
+                                        jenis: "soal", nomor: "3.1",
+                                        teks: "Setiap indikator kinerja telah dilengkapi analisis penyebab keberhasilan/kegagalan serta kendala dan solusi tindak lanjut.",
+                                        panduan: "Pastikan analisis menjelaskan substansi penyebab, bukan sekadar mengulang angka tabel.",
+                                        tipeInput: "ya_tidak", bobot: 10, wajibEviden: false, opsi: []
+                                    },
+                                    {
+                                        jenis: "soal", nomor: "3.2",
+                                        teks: "Persentase realisasi penyerapan anggaran yang mendukung pencapaian sasaran kinerja (%).",
+                                        panduan: "Unggah ringkasan realisasi anggaran per output/kro dari OM-SPAN/SAKTI.",
+                                        tipeInput: "angka", bobot: 0, wajibEviden: true, opsi: []
+                                    },
+                                    {
+                                        jenis: "soal", nomor: "3.3",
+                                        teks: "Simpulan dan rekomendasi perbaikan akuntabilitas kinerja untuk periode berikutnya.",
+                                        panduan: "Tuliskan poin rekomendasi utama hasil reviu.",
+                                        tipeInput: "teks", bobot: 0, wajibEviden: false, opsi: []
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        nama: "Lampiran Berita Acara Reviu.docx",
+                        sheets: [
+                            {
+                                nama: "Dokumen Utama",
+                                items: [
+                                    {
+                                        jenis: "soal", nomor: "1",
+                                        teks: "Unggah Berita Acara Reviu Laporan Kinerja yang telah ditandatangani Ketua Tim Kerja dan Reviewer SKI.",
+                                        panduan: "Format PDF bertandatangan basah / TTE.",
+                                        tipeInput: "file_only", bobot: 0, wajibEviden: true, opsi: []
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                kode: "MODUL 06", nama: "Reviu Anggaran", status: "terbit",
+                subFiles: [
+                    {
+                        nama: "CHR Reviu RKA-KL.xlsx",
+                        sheets: [
+                            {
+                                nama: "Catatan Hasil Reviu",
+                                items: [
+                                    { jenis: "bab", nomor: "A", teks: "PENELITIAN KESESUAIAN STANDAR BIAYA" },
+                                    {
+                                        jenis: "soal", nomor: "A.1",
+                                        teks: "Kesesuaian satuan biaya honorarium narasumber dan paket meeting dengan PMK SBM.",
+                                        panduan: "Unggah Kertas Kerja Reviu RKA-K/L.",
+                                        tipeInput: "pilihan_ganda", bobot: 10, wajibEviden: true,
+                                        opsi: [
+                                            { label: "Sesuai Seluruhnya", nilai: 10 },
+                                            { label: "Sesuai Sebagian", nilai: 5 },
+                                            { label: "Tidak Sesuai", nilai: 0 }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            { kode: "MODUL 07", nama: "Pengendalian UPG", status: "draft", subFiles: [{ nama: "Laporan UPG.xlsx", sheets: [{ nama: "Rekap Gratifikasi", items: [] }] }] },
+            { kode: "MODUL 08", nama: "Format Inspektorat", status: "draft", subFiles: [{ nama: "Matriks TLHP.xlsx", sheets: [{ nama: "Tindak Lanjut", items: [] }] }] },
+            {
+                kode: "MODUL 09", nama: "LKE WBK / WBBM", status: "terbit",
+                subFiles: [
+                    {
+                        nama: "LKE Zona Integritas 2026.xlsx",
+                        sheets: [
+                            {
+                                nama: "Pengungkit",
+                                items: [
+                                    { jenis: "bab", nomor: "I", teks: "MANAJEMEN PERUBAHAN" },
+                                    {
+                                        jenis: "soal", nomor: "1.1",
+                                        teks: "Penyusunan Tim Kerja Pembangunan Zona Integritas telah dibentuk melalui SK Resmi.",
+                                        panduan: "Upload SK Tim Kerja ZI BBPK Jakarta Tahun 2026.",
+                                        tipeInput: "pilihan_ganda", bobot: 2, wajibEviden: true,
+                                        opsi: [
+                                            { label: "A - Tim dibentuk seluruh unit", nilai: 2.0 },
+                                            { label: "B - Sebagian unit", nilai: 1.0 },
+                                            { label: "C - Belum ada", nilai: 0 }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ];
+
+        const STORAGE_KEY = 'monev_ski_builder_4level_v2';
+        let masterModules = JSON.parse(localStorage.getItem(STORAGE_KEY)) || JSON.parse(JSON.stringify(defaultModules));
+
+        // Otomatis buka MODUL 05 (KKR Kinerja) dengan 4 tab sheet (Checklist, KKR 1, KKR 2, KK 3)
+        let idxModul = 4;
+        let idxSubFile = 0;
+        let idxSheet = 0;
+
+        function simpanKeBrowser() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(masterModules));
+        }
+
+        function resetDataAwal() {
+            if (confirm("Kembalikan seluruh template ke data contoh bawaan?")) {
+                localStorage.removeItem(STORAGE_KEY);
+                masterModules = JSON.parse(JSON.stringify(defaultModules));
+                idxModul = 4;
+                idxSubFile = 0;
+                idxSheet = 0;
+                renderAll();
+            }
+        }
+
+        function getActiveSheet() {
+            return masterModules[idxModul].subFiles[idxSubFile].sheets[idxSheet];
+        }
+
+        function renderAll() {
+            renderBarModul();
+            renderHeaderDanHirarki();
+            renderEditor();
+            renderLivePreview();
+        }
+
+        function renderBarModul() {
+            const bar = document.getElementById('bar-daftar-modul');
+            bar.innerHTML = masterModules.map((m, idx) => {
+                const aktif = idx === idxModul;
+                const cls = aktif
+                    ? 'bg-teal-600 text-white border-teal-600 font-bold shadow-sm'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-[#E6F6F2] hover:border-teal-300 font-medium';
+                const dotStatus = m.status === 'terbit'
+                    ? `<span class="w-2 h-2 rounded-full ${aktif ? 'bg-emerald-300' : 'bg-emerald-500'}" title="Terbit"></span>`
+                    : `<span class="w-2 h-2 rounded-full ${aktif ? 'bg-amber-300' : 'bg-amber-400'}" title="Draf"></span>`;
+                const badgeCount = aktif ? 'bg-teal-700 text-teal-100' : 'bg-slate-200/80 text-slate-600';
+
+                return `
+                    <button onclick="pilihModul(${idx})" class="flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs whitespace-nowrap transition flex-shrink-0 ${cls}">
+                        ${dotStatus}
+                        <span>${idx + 1}. ${esc(m.nama)}</span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded-md font-bold ${badgeCount}">${m.subFiles.length} file</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderHeaderDanHirarki() {
+            const modul = masterModules[idxModul];
+            document.getElementById('header-kode').innerText = modul.kode;
+            document.getElementById('input-nama-modul').value = modul.nama;
+
+            const badgeStatus = document.getElementById('header-status');
+            if (modul.status === 'terbit') {
+                badgeStatus.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800";
+                badgeStatus.innerText = "Status: Terbit (Aktif di PIC)";
+            } else {
+                badgeStatus.className = "px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800";
+                badgeStatus.innerText = "Status: Draf (Belum Tampil ke PIC)";
+            }
+
+            // Render Level 2: File dalam Modul
+            const tabFileBox = document.getElementById('daftar-tab-subfile');
+            tabFileBox.innerHTML = modul.subFiles.map((sf, fIdx) => {
+                const aktif = fIdx === idxSubFile;
+                const cls = aktif
+                    ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
+                    : 'bg-white text-slate-700 border-teal-200 hover:bg-teal-50';
+                return `
+                    <div class="inline-flex items-center rounded-xl border overflow-hidden transition ${cls}">
+                        <button onclick="pilihSubFile(${fIdx})" class="px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5">
+                            <i class="fa-regular fa-file-lines"></i>
+                            <span>${esc(sf.nama)}</span>
+                            <span class="text-[10px] px-1.5 py-0.2 rounded ${aktif ? 'bg-teal-800 text-teal-100' : 'bg-slate-100 text-slate-500'}">${sf.sheets.length} tab</span>
+                        </button>
+                        ${modul.subFiles.length > 1 ? `
+                            <button onclick="hapusSubFile(${fIdx})" class="px-2.5 py-1.5 text-xs hover:bg-rose-600 hover:text-white transition border-l border-current/20" title="Hapus File">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            const fileAktif = modul.subFiles[idxSubFile];
+            document.getElementById('input-nama-subfile').value = fileAktif.nama;
+
+            // Render Level 3: Tab Sheet ala Spreadsheet
+            const tabSheetBox = document.getElementById('daftar-tab-sheet');
+            tabSheetBox.innerHTML = fileAktif.sheets.map((sh, shIdx) => {
+                const aktif = shIdx === idxSheet;
+                const cls = aktif
+                    ? 'bg-white text-blue-700 border-t-2 border-t-blue-600 border-x border-slate-300 font-bold shadow-sm -mb-[1px]'
+                    : 'bg-slate-200/70 text-slate-600 hover:bg-slate-200 border border-transparent font-medium';
+                return `
+                    <div class="inline-flex items-center rounded-t-lg transition flex-shrink-0 ${cls}">
+                        <button onclick="pilihSheet(${shIdx})" class="px-3.5 py-2 text-xs flex items-center gap-1.5">
+                            <span>${esc(sh.nama)}</span>
+                            <span class="text-[10px] text-slate-400">(${sh.items.filter(i => i.jenis === 'soal').length})</span>
+                        </button>
+                        ${fileAktif.sheets.length > 1 ? `
+                            <button onclick="hapusSheet(${shIdx})" class="pr-2.5 pl-1 py-2 text-[10px] text-slate-400 hover:text-rose-600 transition" title="Hapus Tab Sheet">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            const sheetAktif = getActiveSheet();
+            document.getElementById('input-nama-sheet').value = sheetAktif.nama;
+            document.getElementById('preview-nama-file').innerText = `File: ${fileAktif.nama}`;
+            document.getElementById('preview-judul-sheet').innerText = `Tab Sheet: ${sheetAktif.nama}`;
+        }
+
+        function updateRingkasanBobot() {
+            const items = getActiveSheet().items;
+            const daftarSoal = items.filter(i => i.jenis === 'soal');
+            const totalBobot = daftarSoal.reduce((sum, i) => sum + (parseFloat(i.bobot) || 0), 0);
+
+            document.getElementById('info-jumlah-soal').innerText = `${daftarSoal.length} Butir Indikator di Sheet Ini`;
+            document.getElementById('total-bobot-sheet').innerText = totalBobot.toFixed(2);
+        }
+
+        function renderEditor() {
+            const items = getActiveSheet().items;
+            const container = document.getElementById('editor-baris-container');
+
+            if (items.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-300">
+                        <i class="fa-regular fa-clipboard text-2xl text-slate-300 mb-2"></i>
+                        <p class="text-sm font-semibold text-slate-600">Tab / Sheet "${esc(getActiveSheet().nama)}" masih kosong.</p>
+                        <p class="text-xs text-slate-400 mt-1">Klik "+ Bab / Kategori" atau "+ Pertanyaan / Indikator" di atas untuk mengisi tab ini.</p>
+                    </div>
+                `;
+                updateRingkasanBobot();
+                return;
+            }
+
+            container.innerHTML = items.map((item, iIdx) => {
+                if (item.jenis === 'bab') {
+                    return `
+                        <div class="bg-[#E6F6F2] border-l-4 border-teal-600 rounded-r-xl p-3 flex items-center gap-2">
+                            <span class="text-[10px] font-bold bg-teal-700 text-white px-2 py-0.5 rounded uppercase">BAB</span>
+                            <input type="text" value="${esc(item.nomor)}" oninput="editItem(${iIdx}, 'nomor', this.value)" class="w-14 bg-white border border-teal-300 rounded-lg px-2 py-1 text-xs font-bold text-center" placeholder="No">
+                            <input type="text" value="${esc(item.teks)}" oninput="editItem(${iIdx}, 'teks', this.value)" class="flex-1 bg-white border border-teal-300 rounded-lg px-2.5 py-1 text-xs font-bold text-teal-950" placeholder="Judul Bab / Komponen...">
+                            <button onclick="geserItem(${iIdx}, -1)" class="text-slate-500 hover:text-slate-800 px-1" title="Naik"><i class="fa-solid fa-arrow-up text-xs"></i></button>
+                            <button onclick="geserItem(${iIdx}, 1)" class="text-slate-500 hover:text-slate-800 px-1" title="Turun"><i class="fa-solid fa-arrow-down text-xs"></i></button>
+                            <button onclick="hapusItem(${iIdx})" class="text-rose-600 hover:text-rose-800 px-1" title="Hapus"><i class="fa-solid fa-trash text-xs"></i></button>
+                        </div>
+                    `;
+                }
+
+                let editorOpsi = '';
+                if (item.tipeInput === 'pilihan_ganda') {
+                    const listOpsi = item.opsi.map((op, opIdx) => `
+                        <div class="flex items-center gap-1.5 mt-1.5">
+                            <input type="text" value="${esc(op.label)}" oninput="editOpsi(${iIdx}, ${opIdx}, 'label', this.value)" placeholder="Label pilihan..." class="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs">
+                            <div class="flex items-center bg-white border border-slate-300 rounded-lg px-2 py-1 w-24">
+                                <span class="text-[10px] text-slate-400 mr-1">Skor:</span>
+                                <input type="number" step="0.5" value="${op.nilai}" oninput="editOpsi(${iIdx}, ${opIdx}, 'nilai', this.value)" class="w-full text-xs font-bold text-right focus:outline-none">
+                            </div>
+                            <button onclick="hapusOpsi(${iIdx}, ${opIdx})" class="text-rose-500 hover:text-rose-700 text-xs px-1" title="Hapus Opsi"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                    `).join('');
+
+                    editorOpsi = `
+                        <div class="mt-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-[11px] font-bold text-slate-600">Pilihan Jawaban & Skor:</span>
+                                <button onclick="tambahOpsi(${iIdx})" class="text-[11px] text-teal-700 font-bold hover:underline">+ Tambah Opsi</button>
+                            </div>
+                            ${listOpsi}
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm hover:border-teal-400 transition">
+                        <div class="flex items-start gap-2.5">
+                            <input type="text" value="${esc(item.nomor)}" oninput="editItem(${iIdx}, 'nomor', this.value)" class="w-14 bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold text-center" placeholder="1.1">
+                            
+                            <div class="flex-1 space-y-2">
+                                <textarea rows="2" oninput="editItem(${iIdx}, 'teks', this.value)" placeholder="Tulis pertanyaan / kriteria indikator..." class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:bg-white focus:border-teal-600 focus:outline-none">${esc(item.teks)}</textarea>
+                                
+                                <input type="text" value="${esc(item.panduan || '')}" oninput="editItem(${iIdx}, 'panduan', this.value)" placeholder="Panduan pengisian / bukti dukung untuk PIC..." class="w-full bg-amber-50/70 border border-amber-200 rounded-lg px-2.5 py-1 text-[11px] text-slate-700">
+
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">Bentuk Jawaban PIC</label>
+                                        <select onchange="gantiTipeInput(${iIdx}, this.value)" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-medium">
+                                            <option value="ya_tidak" ${item.tipeInput === 'ya_tidak' ? 'selected' : ''}>Pilihan: Ya / Tidak</option>
+                                            <option value="pilihan_ganda" ${item.tipeInput === 'pilihan_ganda' ? 'selected' : ''}>Dropdown Pilihan Ganda</option>
+                                            <option value="angka" ${item.tipeInput === 'angka' ? 'selected' : ''}>Input Angka / Nominal</option>
+                                            <option value="teks" ${item.tipeInput === 'teks' ? 'selected' : ''}>Teks Uraian Panjang</option>
+                                            <option value="file_only" ${item.tipeInput === 'file_only' ? 'selected' : ''}>Hanya Upload Berkas</option>
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">Bobot Maksimal</label>
+                                        <input type="number" step="0.5" value="${item.bobot}" oninput="editItem(${iIdx}, 'bobot', parseFloat(this.value) || 0)" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold">
+                                    </div>
+
+                                    <div class="flex items-end pb-1.5">
+                                        <label class="inline-flex items-center cursor-pointer">
+                                            <input type="checkbox" ${item.wajibEviden ? 'checked' : ''} onchange="editItem(${iIdx}, 'wajibEviden', this.checked)" class="rounded text-teal-600 focus:ring-teal-500">
+                                            <span class="ml-1.5 text-xs font-semibold text-slate-700">Wajib Upload Eviden</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                ${editorOpsi}
+                            </div>
+
+                            <div class="flex flex-col gap-1">
+                                <button onclick="geserItem(${iIdx}, -1)" class="p-1 text-slate-400 hover:text-slate-700" title="Naik"><i class="fa-solid fa-arrow-up text-xs"></i></button>
+                                <button onclick="geserItem(${iIdx}, 1)" class="p-1 text-slate-400 hover:text-slate-700" title="Turun"><i class="fa-solid fa-arrow-down text-xs"></i></button>
+                                <button onclick="hapusItem(${iIdx})" class="p-1 text-rose-500 hover:text-rose-700" title="Hapus"><i class="fa-solid fa-trash text-xs"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            updateRingkasanBobot();
+        }
+
+        function renderLivePreview() {
+            const items = getActiveSheet().items;
+            const previewBox = document.getElementById('live-preview-container');
+
+            if (items.length === 0) {
+                previewBox.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-8">Belum ada indikator pada tab "${esc(getActiveSheet().nama)}".</p>`;
+                return;
+            }
+
+            previewBox.innerHTML = items.map(item => {
+                if (item.jenis === 'bab') {
+                    return `
+                        <div class="bg-teal-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+                            ${esc(item.nomor)}. ${esc(item.teks)}
+                        </div>
+                    `;
+                }
+
+                let inputPreview = '';
+                if (item.tipeInput === 'ya_tidak') {
+                    const skorYa = item.bobot > 0 ? ` (Skor: ${item.bobot})` : '';
+                    inputPreview = `
+                        <select class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
+                            <option>-- Pilih Ya / Tidak --</option>
+                            <option>Ya${skorYa}</option>
+                            <option>Tidak (Skor: 0)</option>
+                        </select>
+                    `;
+                } else if (item.tipeInput === 'pilihan_ganda') {
+                    const opts = item.opsi.map(o => `<option>${esc(o.label)} (Skor: ${o.nilai})</option>`).join('');
+                    inputPreview = `<select class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs"><option>-- Pilih Jawaban --</option>${opts}</select>`;
+                } else if (item.tipeInput === 'angka') {
+                    inputPreview = `<input type="number" placeholder="Masukkan angka..." class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">`;
+                } else if (item.tipeInput === 'teks') {
+                    inputPreview = `<textarea rows="2" placeholder="Ketik uraian..." class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs"></textarea>`;
+                } else {
+                    inputPreview = `<span class="text-[11px] text-slate-400 italic">Tidak perlu isian teks, langsung upload berkas.</span>`;
+                }
+
+                const evidenPreview = item.wajibEviden
+                    ? `<div class="mt-2.5 pt-2 border-t border-slate-200 flex items-center justify-between">
+                         <span class="text-[10px] font-semibold text-rose-600">* Wajib Eviden (PDF/XLSX)</span>
+                         <span class="px-2.5 py-1 bg-[#E6F6F2] text-teal-800 border border-teal-200 rounded-md text-[10px] font-semibold"><i class="fa-solid fa-upload mr-1"></i>Pilih File</span>
+                       </div>`
+                    : '';
+
+                return `
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                        <div class="flex justify-between items-start gap-2 mb-1.5">
+                            <p class="text-xs font-semibold text-slate-800"><span class="text-teal-700 font-bold">${esc(item.nomor)}</span> ${esc(item.teks) || '(Pertanyaan belum diisi)'}</p>
+                            ${item.bobot > 0 ? `<span class="text-[10px] font-bold bg-[#E6F6F2] text-teal-800 border border-teal-200 px-1.5 py-0.5 rounded whitespace-nowrap">Bobot: ${item.bobot}</span>` : ''}
+                        </div>
+                        ${item.panduan ? `<p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/60 px-2 py-1 rounded-md mb-2"><i class="fa-solid fa-circle-info mr-1"></i>${esc(item.panduan)}</p>` : ''}
+                        ${inputPreview}
+                        ${evidenPreview}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // --- FUNGSI INTERAKSI LEVEL 1 (MODUL) ---
+        function pilihModul(idx) {
+            idxModul = idx;
+            idxSubFile = 0;
+            idxSheet = 0;
+            renderAll();
+        }
+
+        function tambahModul() {
+            const nama = prompt("Masukkan nama Modul Pengawasan baru (contoh: Evaluasi SPIP):");
+            if (nama && nama.trim() !== "") {
+                const nomorBaru = String(masterModules.length + 1).padStart(2, '0');
+                masterModules.push({
+                    kode: `MODUL ${nomorBaru}`,
+                    nama: nama.trim(),
+                    status: "draft",
+                    subFiles: [
+                        { nama: "Kertas Kerja Utama.xlsx", sheets: [{ nama: "Sheet 1", items: [] }] }
+                    ]
+                });
+                idxModul = masterModules.length - 1;
+                idxSubFile = 0;
+                idxSheet = 0;
+                simpanKeBrowser();
+                renderAll();
+            }
+        }
+
+        function ubahNamaModul(val) {
+            masterModules[idxModul].nama = val;
+            simpanKeBrowser();
+            renderBarModul();
+        }
+
+        // --- FUNGSI INTERAKSI LEVEL 2 (FILE) ---
+        function pilihSubFile(fIdx) {
+            idxSubFile = fIdx;
+            idxSheet = 0;
+            renderAll();
+        }
+
+        function tambahSubFile() {
+            const nama = prompt("Nama File Dokumen baru (contoh: KKR Lampiran 2.xlsx):");
+            if (nama && nama.trim() !== "") {
+                const list = masterModules[idxModul].subFiles;
+                list.push({
+                    nama: nama.trim(),
+                    sheets: [{ nama: "Sheet 1", items: [] }]
+                });
+                idxSubFile = list.length - 1;
+                idxSheet = 0;
+                simpanKeBrowser();
+                renderAll();
+            }
+        }
+
+        function hapusSubFile(fIdx) {
+            if (confirm("Hapus file ini beserta seluruh tab/sheet di dalamnya?")) {
+                masterModules[idxModul].subFiles.splice(fIdx, 1);
+                idxSubFile = 0;
+                idxSheet = 0;
+                simpanKeBrowser();
+                renderAll();
+            }
+        }
+
+        function ubahNamaSubFile(val) {
+            masterModules[idxModul].subFiles[idxSubFile].nama = val;
+            simpanKeBrowser();
+            renderHeaderDanHirarki();
+        }
+
+        // --- FUNGSI INTERAKSI LEVEL 3 (SHEET / TAB EXCEL) ---
+        function pilihSheet(shIdx) {
+            idxSheet = shIdx;
+            renderAll();
+        }
+
+        function tambahSheet() {
+            const nama = prompt("Nama Tab / Sheet baru (contoh: KKR 4):");
+            if (nama && nama.trim() !== "") {
+                const sheets = masterModules[idxModul].subFiles[idxSubFile].sheets;
+                sheets.push({ nama: nama.trim(), items: [] });
+                idxSheet = sheets.length - 1;
+                simpanKeBrowser();
+                renderAll();
+            }
+        }
+
+        function hapusSheet(shIdx) {
+            if (confirm("Hapus tab/sheet ini beserta seluruh pertanyaannya?")) {
+                masterModules[idxModul].subFiles[idxSubFile].sheets.splice(shIdx, 1);
+                idxSheet = 0;
+                simpanKeBrowser();
+                renderAll();
+            }
+        }
+
+        function ubahNamaSheet(val) {
+            getActiveSheet().nama = val;
+            simpanKeBrowser();
+            renderHeaderDanHirarki();
+        }
+
+        // --- FUNGSI INTERAKSI LEVEL 4 (BAB & INDIKATOR) ---
+        function tambahItem(jenis) {
+            const items = getActiveSheet().items;
+            if (jenis === 'bab') {
+                items.push({ jenis: "bab", nomor: "II", teks: "JUDUL BAB / KATEGORI BARU" });
+            } else {
+                const jumlahSoal = items.filter(i => i.jenis === 'soal').length;
+                items.push({
+                    jenis: "soal",
+                    nomor: `1.${jumlahSoal + 1}`,
+                    teks: "",
+                    panduan: "",
+                    tipeInput: "ya_tidak",
+                    bobot: 2,
+                    wajibEviden: true,
+                    opsi: []
+                });
+            }
+            simpanKeBrowser();
+            renderEditor();
+            renderHeaderDanHirarki();
+            renderLivePreview();
+        }
+
+        function editItem(iIdx, key, val) {
+            getActiveSheet().items[iIdx][key] = val;
+            simpanKeBrowser();
+            if (key === 'bobot') updateRingkasanBobot();
+            renderLivePreview();
+        }
+
+        function gantiTipeInput(iIdx, tipe) {
+            const item = getActiveSheet().items[iIdx];
+            item.tipeInput = tipe;
+            if (tipe === 'pilihan_ganda' && (!item.opsi || item.opsi.length === 0)) {
+                const b = parseFloat(item.bobot) || 2;
+                item.opsi = [
+                    { label: "A - Sangat Baik", nilai: b },
+                    { label: "B - Cukup", nilai: b / 2 },
+                    { label: "C - Kurang", nilai: 0 }
+                ];
+            }
+            simpanKeBrowser();
+            renderEditor();
+            renderLivePreview();
+        }
+
+        function tambahOpsi(iIdx) {
+            getActiveSheet().items[iIdx].opsi.push({ label: "Opsi Baru", nilai: 0 });
+            simpanKeBrowser();
+            renderEditor();
+            renderLivePreview();
+        }
+
+        function editOpsi(iIdx, opIdx, key, val) {
+            const opsiItem = getActiveSheet().items[iIdx].opsi[opIdx];
+            opsiItem[key] = key === 'nilai' ? (parseFloat(val) || 0) : val;
+            simpanKeBrowser();
+            renderLivePreview();
+        }
+
+        function hapusOpsi(iIdx, opIdx) {
+            getActiveSheet().items[iIdx].opsi.splice(opIdx, 1);
+            simpanKeBrowser();
+            renderEditor();
+            renderLivePreview();
+        }
+
+        function hapusItem(iIdx) {
+            getActiveSheet().items.splice(iIdx, 1);
+            simpanKeBrowser();
+            renderEditor();
+            renderHeaderDanHirarki();
+            renderLivePreview();
+        }
+
+        function geserItem(iIdx, arah) {
+            const items = getActiveSheet().items;
+            const target = iIdx + arah;
+            if (target < 0 || target >= items.length) return;
+            const temp = items[iIdx];
+            items[iIdx] = items[target];
+            items[target] = temp;
+            simpanKeBrowser();
+            renderEditor();
+            renderLivePreview();
+        }
+
+        function simpanStatus(status) {
+            masterModules[idxModul].status = status;
+            simpanKeBrowser();
+            renderBarModul();
+            renderHeaderDanHirarki();
+            alert(status === 'terbit'
+                ? `Template "${masterModules[idxModul].nama}" berhasil DITERBITKAN dan siap diisi oleh PIC!`
+                : `Perubahan pada "${masterModules[idxModul].nama}" disimpan sebagai DRAF.`);
+        }
+
+        renderAll();
+    </script>
+</body>
+
+</html>
