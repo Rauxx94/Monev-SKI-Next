@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import DocumentPreviewBody from '@/components/common/DocumentPreviewBody';
 import { apiRequest } from '@/lib/api';
+import { classifyReviewNote } from '@/lib/review-notes';
 import type { EvidenceItem, EvidenceVersionItem } from '@/types/evidence';
 
 interface EvidencePreviewModalProps {
@@ -226,21 +227,26 @@ export default function EvidencePreviewModal({
                   </div>
                 </div>
               </div>
-              {evidence.catatan_temuan && (
-                <div
-                  style={{
-                    marginTop: 10,
-                    background: '#fff1f2',
-                    borderLeft: '3px solid #f43f5e',
-                    padding: '6px 10px',
-                    borderRadius: 6,
-                    fontSize: 12,
-                    color: '#9f1239',
-                  }}
-                >
-                  <strong>Catatan SKI:</strong> {evidence.catatan_temuan}
-                </div>
-              )}
+              {(() => {
+                const note = classifyReviewNote(evidence.catatan_temuan);
+                if (!note) return null;
+                const isPim = note.source === 'pimpinan';
+                return (
+                  <div
+                    style={{
+                      marginTop: 10,
+                      background: isPim ? '#fffbeb' : '#fff1f2',
+                      borderLeft: `3px solid ${isPim ? '#f59e0b' : '#f43f5e'}`,
+                      padding: '6px 10px',
+                      borderRadius: 6,
+                      fontSize: 12,
+                      color: isPim ? '#92400e' : '#9f1239',
+                    }}
+                  >
+                    <strong>{note.label}:</strong> {note.text}
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="fpv-card">

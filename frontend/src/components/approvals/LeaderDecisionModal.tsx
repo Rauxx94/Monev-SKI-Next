@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Eye, X } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
+import { classifyReviewNote } from '@/lib/review-notes';
 import type { ApprovalQueueItem } from '@/types/approval';
 
 interface LeaderDecisionModalProps {
@@ -120,22 +121,30 @@ export default function LeaderDecisionModal({
               <Eye size={14} /> Pratinjau Dokumen ({item.nama_file})
             </button>
           </div>
-          {item.catatan_temuan && (
-            <div
-              style={{
-                marginTop: 8,
-                padding: '8px 12px',
-                background: '#fef3c7',
-                borderRadius: 8,
-                fontSize: 12,
-                color: '#92400e',
-              }}
-            >
-              <strong>Catatan Evaluasi Tim SKI:</strong>
-              <br />
-              {item.catatan_temuan}
-            </div>
-          )}
+          {(() => {
+            const note = classifyReviewNote(item.catatan_temuan);
+            if (!note) return null;
+            const isPim = note.source === 'pimpinan';
+            return (
+              <div
+                style={{
+                  marginTop: 8,
+                  padding: '8px 12px',
+                  background: isPim ? '#fffbeb' : '#fff1f2',
+                  borderLeft: `3px solid ${isPim ? '#f59e0b' : '#f43f5e'}`,
+                  borderRadius: 8,
+                  fontSize: 12,
+                  color: isPim ? '#92400e' : '#9f1239',
+                }}
+              >
+                <strong>
+                  {isPim ? 'Catatan Pimpinan Sebelumnya:' : 'Catatan Evaluasi Tim SKI:'}
+                </strong>
+                <br />
+                {note.text}
+              </div>
+            );
+          })()}
         </div>
 
         {errorMessage && (

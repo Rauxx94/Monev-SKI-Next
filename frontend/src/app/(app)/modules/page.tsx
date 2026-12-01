@@ -696,7 +696,7 @@ export default function ModulesPage() {
               Total Indikator
             </div>
             <div style={{ fontSize: 20, fontWeight: 800, color: '#0f172a', marginTop: 2 }}>
-              {indicators.length} Butir
+              {indicators.length} Tugas Berkas
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>

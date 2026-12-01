@@ -18,6 +18,7 @@ import TemplatePreviewModal from '@/components/common/TemplatePreviewModal';
 import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
 import EvidenceUploadModal from '@/components/evidence/EvidenceUploadModal';
 import { apiRequest, trackActivity } from '@/lib/api';
+import { classifyReviewNote } from '@/lib/review-notes';
 import type {
   EvidenceCatalogModule,
   EvidenceItem,
@@ -55,9 +56,19 @@ function formatTimeShort(iso: string): string {
   }
 }
 
+function buildLatestEvidenceMap(evidens: EvidenceItem[]): Map<string, EvidenceItem> {
+  const map = new Map<string, EvidenceItem>();
+  for (const ev of evidens) {
+    if (!map.has(ev.id_indikator)) {
+      map.set(ev.id_indikator, ev);
+    }
+  }
+  return map;
+}
+
 function getModuleStats(mod: EvidenceCatalogModule) {
   const totalInd = mod.indikators.length;
-  const evMap = new Map(mod.evidens.map((ev) => [ev.id_indikator, ev]));
+  const evMap = buildLatestEvidenceMap(mod.evidens);
 
   const fulfilled = mod.indikators.filter((ind) => {
     const ev = evMap.get(ind.id_indikator);
@@ -146,6 +157,7 @@ export default function EvidencePage() {
 
   const [detailSearch, setDetailSearch] = useState('');
   const [viewMode, setViewMode] = useState<'folder' | 'daftar'>('folder');
+  const [workspaceSection, setWorkspaceSection] = useState<'files' | 'notes_ski' | 'notes_pimpinan'>('files');
   const [activityTab, setActivityTab] = useState<'all' | 'upload' | 'activity'>('all');
 
   const [uploadTarget, setUploadTarget] = useState<{
@@ -155,6 +167,7 @@ export default function EvidencePage() {
     deskripsiIndikator: string;
     inputType: string;
     catatanTemuan?: string | null;
+    existingEvidence?: EvidenceItem | null;
     isChangeMode: boolean;
   } | null>(null);
   const [previewTarget, setPreviewTarget] = useState<EvidenceItem | null>(null);
@@ -362,7 +375,7 @@ export default function EvidencePage() {
   // VIEW 2: DETAIL WORKSPACE MODUL EVIDEN (PERSIS LEGACY-V3)
   // =========================================================
   if (selectedModuleId && detail) {
-    const evMap = new Map(detail.evidens.map((ev) => [ev.id_indikator, ev]));
+    const evMap = buildLatestEvidenceMap(detail.evidens);
     const totalInd = detail.indikators.length;
     const fulfilledInds = detail.indikators.filter((ind) => {
       const ev = evMap.get(ind.id_indikator);
@@ -722,8 +735,208 @@ export default function EvidencePage() {
               })()}
             </div>
 
+            {/* Tab Pemisah: Berkas vs Catatan SKI vs Catatan Pimpinan */}
+            {(() => {
+              const skiNotes = detail.indikators
+                .map((ind) => {
+                  const ev = evMap.get(ind.id_indikator);
+                  const note = classifyReviewNote(ev?.catatan_temuan);
+                  return ev && note?.source === 'ski'
+                    ? { ind, ev, text: note.text }
+                    : null;
+                })
+                .filter((x): x is NonNullable<typeof x> => x !== null);
+
+              const pimNotes = detail.indikators
+                .map((ind) => {
+                  const ev = evMap.get(ind.id_indikator);
+                  const note = classifyReviewNote(ev?.catatan_temuan);
+                  return ev && note?.source === 'pimpinan'
+                    ? { ind, ev, text: note.text }
+                    : null;
+                })
+                .filter((x): x is NonNullable<typeof x> => x !== null);
+
+              const skiCount =
+                skiNotes.length + (detail.rekomendasi?.poin_rekomendasi ? 1 : 0);
+              const pimCount =
+                pimNotes.length + (detail.rekomendasi?.catatan_disposisi ? 1 : 0);
+
+              return (
+                <>
+                  <div className="upl-view-tabs" style={{ alignSelf: 'flex-start' }}>
+                    <button
+                      type="button"
+                      className={`upl-view-btn ${workspaceSection === 'files' ? 'on' : ''}`}
+                      onClick={() => setWorkspaceSection('files')}
+                    >
+                      Berkas &amp; Indikator
+                    </button>
+                    <button
+                      type="button"
+                      className={`upl-view-btn ${workspaceSection === 'notes_ski' ? 'on' : ''}`}
+                      onClick={() => setWorkspaceSection('notes_ski')}
+                    >
+                      Catatan SKI ({skiCount})
+                    </button>
+                    <button
+                      type="button"
+                      className={`upl-view-btn ${workspaceSection === 'notes_pimpinan' ? 'on' : ''}`}
+                      onClick={() => setWorkspaceSection('notes_pimpinan')}
+                    >
+                      Catatan Pimpinan ({pimCount})
+                    </button>
+                  </div>
+
+                  {workspaceSection === 'notes_ski' && (
+                    <div className="page-stack" style={{ gap: 12 }}>
+                      {detail.rekomendasi?.poin_rekomendasi && (
+                        <div style={{ background: '#f0fdfa', border: '1px solid #99f6e4', borderRadius: 14, padding: 16 }}>
+                          <div style={{ fontSize: 12, fontWeight: 800, color: '#0f766e', marginBottom: 4 }}>
+                            Rekomendasi Ketua SKI
+                          </div>
+                          <div style={{ fontSize: 13, color: '#0f172a', whiteSpace: 'pre-wrap' }}>
+                            {detail.rekomendasi.poin_rekomendasi}
+                          </div>
+                        </div>
+                      )}
+                      {skiNotes.length === 0 ? (
+                        <div style={{ textAlign: 'center', padding: 32, color: '#64748b', background: '#fff', borderRadius: 16, border: '1px dashed #cbd5e1' }}>
+                          Belum ada catatan temuan dari Tim SKI pada modul ini.
+                        </div>
+                      ) : (
+                        skiNotes.map(({ ind, ev, text }) => (
+                          <div
+                            key={ind.id_indikator}
+                            style={{
+                              background: '#fff',
+                              border: '1px solid #fecdd3',
+                              borderLeft: '4px solid #f43f5e',
+                              borderRadius: 14,
+                              padding: 16,
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'flex-start',
+                              gap: 12,
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            <div style={{ flex: 1, minWidth: 220 }}>
+                              <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
+                                {ind.deskripsi_indikator}
+                              </div>
+                              <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 2 }}>
+                                Berkas: {ev.nama_file} (v{ev.versi})
+                                {ev.nama_reviewer ? ` • Reviewer SKI: ${ev.nama_reviewer}` : ''}
+                              </div>
+                              <div style={{ fontSize: 12.5, color: '#9f1239', marginTop: 8 }}>
+                                <strong>Catatan SKI:</strong> {text}
+                              </div>
+                            </div>
+                            {ev.status_eviden === 'r' && perms?.can_create && (
+                              <button
+                                type="button"
+                                className="btn d sm"
+                                onClick={() =>
+                                  setUploadTarget({
+                                    idJadwal: detail.schedule.id_jadwal,
+                                    idIndikator: ind.id_indikator,
+                                    namaModul: detail.modul.nama_modul,
+                                    deskripsiIndikator: ind.deskripsi_indikator,
+                                    inputType: ind.input_type || 'file',
+                                    catatanTemuan: ev.catatan_temuan,
+                                    existingEvidence: ev,
+                                    isChangeMode: false,
+                                  })
+                                }
+                              >
+                                Tindak Lanjut
+                              </button>
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {workspaceSection === 'notes_pimpinan' && (
+                    <div className="page-stack" style={{ gap: 12 }}>
+                      {(detail.rekomendasi?.keputusan_pimpinan || detail.rekomendasi?.catatan_disposisi) && (
+                        <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 14, padding: 16 }}>
+                          <div style={{ fontSize: 12, fontWeight: 800, color: '#b45309', marginBottom: 4 }}>
+                            Keputusan &amp; Disposisi Pimpinan
+                            {detail.rekomendasi?.keputusan_pimpinan
+                              ? ` (${detail.rekomendasi.keputusan_pimpinan})`
+                              : ''}
+                          </div>
+                          <div style={{ fontSize: 13, color: '#0f172a', whiteSpace: 'pre-wrap' }}>
+                            {detail.rekomendasi?.catatan_disposisi || 'Tidak ada catatan disposisi tambahan.'}
+                          </div>
+                        </div>
+                      )}
+                      {pimNotes.length === 0 ? (
+                        <div style={{ textAlign: 'center', padding: 32, color: '#64748b', background: '#fff', borderRadius: 16, border: '1px dashed #cbd5e1' }}>
+                          Belum ada catatan atau instruksi disposisi dari Pimpinan pada modul ini.
+                        </div>
+                      ) : (
+                        pimNotes.map(({ ind, ev, text }) => (
+                          <div
+                            key={ind.id_indikator}
+                            style={{
+                              background: '#fff',
+                              border: '1px solid #fde68a',
+                              borderLeft: '4px solid #f59e0b',
+                              borderRadius: 14,
+                              padding: 16,
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'flex-start',
+                              gap: 12,
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            <div style={{ flex: 1, minWidth: 220 }}>
+                              <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
+                                {ind.deskripsi_indikator}
+                              </div>
+                              <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 2 }}>
+                                Berkas: {ev.nama_file} (v{ev.versi})
+                              </div>
+                              <div style={{ fontSize: 12.5, color: '#92400e', marginTop: 8 }}>
+                                <strong>Catatan Pimpinan:</strong> {text}
+                              </div>
+                            </div>
+                            {ev.status_eviden === 'r' && perms?.can_create && (
+                              <button
+                                type="button"
+                                className="btn d sm"
+                                onClick={() =>
+                                  setUploadTarget({
+                                    idJadwal: detail.schedule.id_jadwal,
+                                    idIndikator: ind.id_indikator,
+                                    namaModul: detail.modul.nama_modul,
+                                    deskripsiIndikator: ind.deskripsi_indikator,
+                                    inputType: ind.input_type || 'file',
+                                    catatanTemuan: ev.catatan_temuan,
+                                    existingEvidence: ev,
+                                    isChangeMode: false,
+                                  })
+                                }
+                              >
+                                Tindak Lanjut
+                              </button>
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+
             {/* Folder vs Daftar View */}
-            {viewMode === 'folder' ? (
+            {workspaceSection === 'files' && (viewMode === 'folder' ? (
               <div className="upl-grid">
                 {displayInds.length === 0 ? (
                   <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: 36, color: '#64748b', background: '#fff', borderRadius: 16, border: '1px dashed #cbd5e1' }}>
@@ -800,14 +1013,52 @@ export default function EvidencePage() {
                                 v{ev.versi} • {formatDateIndo(ev.waktu_unggah)}
                               </div>
                             </div>
+                            {!lockAction &&
+                              perms?.can_create &&
+                              !['a', 'p', 'f', 's'].includes(ev.status_eviden) && (
+                                <button
+                                  type="button"
+                                  className="btn warn-o sm"
+                                  style={{ flexShrink: 0, fontSize: 11.5, padding: '4px 10px' }}
+                                  onClick={() =>
+                                    setUploadTarget({
+                                      idJadwal: detail.schedule.id_jadwal,
+                                      idIndikator: ind.id_indikator,
+                                      namaModul: detail.modul.nama_modul,
+                                      deskripsiIndikator: ind.deskripsi_indikator,
+                                      inputType: ind.input_type || 'file',
+                                      catatanTemuan: ev.catatan_temuan,
+                                      existingEvidence: ev,
+                                      isChangeMode: true,
+                                    })
+                                  }
+                                >
+                                  Ubah File
+                                </button>
+                              )}
                           </div>
                         )}
 
-                        {ev?.catatan_temuan && (
-                          <div style={{ background: '#fff1f2', color: '#9f1239', borderLeft: '3px solid #f43f5e', borderRadius: 8, padding: '6px 10px', fontSize: 11.5 }}>
-                            <strong>Catatan SKI:</strong> {ev.catatan_temuan}
-                          </div>
-                        )}
+                        {(() => {
+                          const note = classifyReviewNote(ev?.catatan_temuan);
+                          if (!note) return null;
+                          const isPim = note.source === 'pimpinan';
+                          return (
+                            <div
+                              style={{
+                                background: isPim ? '#fffbeb' : '#fff1f2',
+                                color: isPim ? '#92400e' : '#9f1239',
+                                borderLeft: `3px solid ${isPim ? '#f59e0b' : '#f43f5e'}`,
+                                borderRadius: 8,
+                                padding: '6px 10px',
+                                fontSize: 11.5,
+                              }}
+                            >
+                              <strong>{isPim ? 'Catatan Pimpinan:' : 'Catatan SKI:'}</strong>{' '}
+                              {note.text}
+                            </div>
+                          );
+                        })()}
 
                         <div>
                           <span
@@ -849,7 +1100,7 @@ export default function EvidencePage() {
                           ) : ev?.status_eviden === 'r' && perms?.can_create ? (
                             <button
                               type="button"
-                              className="btn sm"
+                              className="btn warn sm"
                               onClick={() =>
                                 setUploadTarget({
                                   idJadwal: detail.schedule.id_jadwal,
@@ -858,6 +1109,7 @@ export default function EvidencePage() {
                                   deskripsiIndikator: ind.deskripsi_indikator,
                                   inputType: ind.input_type || 'file',
                                   catatanTemuan: ev.catatan_temuan,
+                                  existingEvidence: ev,
                                   isChangeMode: false,
                                 })
                               }
@@ -869,7 +1121,7 @@ export default function EvidencePage() {
                               {perms?.can_create && (
                                 <button
                                   type="button"
-                                  className="btn o sm"
+                                  className="btn warn-o sm"
                                   onClick={() =>
                                     setUploadTarget({
                                       idJadwal: detail.schedule.id_jadwal,
@@ -877,18 +1129,19 @@ export default function EvidencePage() {
                                       namaModul: detail.modul.nama_modul,
                                       deskripsiIndikator: ind.deskripsi_indikator,
                                       inputType: ind.input_type || 'file',
+                                      existingEvidence: ev,
                                       isChangeMode: true,
                                     })
                                   }
                                 >
-                                  Ubah Isian
+                                  Ubah File
                                 </button>
                               )}
                               {perms?.can_delete && (
                                 <button
                                   type="button"
+                                  className="btn d-o sm"
                                   onClick={() => handleDeleteEvidence(ev)}
-                                  style={{ background: 'none', border: 0, color: '#e11d48', fontWeight: 600, fontSize: 12, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}
                                 >
                                   <Trash2 size={13} /> Hapus
                                 </button>
@@ -929,11 +1182,23 @@ export default function EvidencePage() {
                             <td><strong>{idx + 1}</strong></td>
                             <td>
                               <strong>{ind.deskripsi_indikator}</strong>
-                              {ev?.catatan_temuan && (
-                                <div style={{ color: '#e11d48', fontSize: 11.5, marginTop: 3 }}>
-                                  <strong>Catatan SKI:</strong> {ev.catatan_temuan}
-                                </div>
-                              )}
+                              {(() => {
+                                const note = classifyReviewNote(ev?.catatan_temuan);
+                                if (!note) return null;
+                                const isPim = note.source === 'pimpinan';
+                                return (
+                                  <div
+                                    style={{
+                                      color: isPim ? '#b45309' : '#e11d48',
+                                      fontSize: 11.5,
+                                      marginTop: 3,
+                                    }}
+                                  >
+                                    <strong>{isPim ? 'Catatan Pimpinan:' : 'Catatan SKI:'}</strong>{' '}
+                                    {note.text}
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td>
                               {ev ? (
@@ -988,7 +1253,7 @@ export default function EvidencePage() {
                               ) : ev?.status_eviden === 'r' && perms?.can_create ? (
                                 <button
                                   type="button"
-                                  className="btn sm"
+                                  className="btn warn sm"
                                   onClick={() =>
                                     setUploadTarget({
                                       idJadwal: detail.schedule.id_jadwal,
@@ -997,6 +1262,7 @@ export default function EvidencePage() {
                                       deskripsiIndikator: ind.deskripsi_indikator,
                                       inputType: ind.input_type || 'file',
                                       catatanTemuan: ev.catatan_temuan,
+                                      existingEvidence: ev,
                                       isChangeMode: false,
                                     })
                                   }
@@ -1008,7 +1274,7 @@ export default function EvidencePage() {
                                   {perms?.can_create && (
                                     <button
                                       type="button"
-                                      className="btn o sm"
+                                      className="btn warn-o sm"
                                       onClick={() =>
                                         setUploadTarget({
                                           idJadwal: detail.schedule.id_jadwal,
@@ -1016,6 +1282,7 @@ export default function EvidencePage() {
                                           namaModul: detail.modul.nama_modul,
                                           deskripsiIndikator: ind.deskripsi_indikator,
                                           inputType: ind.input_type || 'file',
+                                          existingEvidence: ev,
                                           isChangeMode: true,
                                         })
                                       }
@@ -1026,8 +1293,7 @@ export default function EvidencePage() {
                                   {perms?.can_delete && (
                                     <button
                                       type="button"
-                                      className="btn o sm"
-                                      style={{ color: '#ef4444', borderColor: '#ef4444' }}
+                                      className="btn d sm"
                                       onClick={() => handleDeleteEvidence(ev)}
                                     >
                                       Hapus
@@ -1043,7 +1309,7 @@ export default function EvidencePage() {
                   </table>
                 </div>
               </div>
-            )}
+            ))}
           </div>
 
           {/* Right Side Panel: Aktivitas Modul */}

@@ -172,7 +172,7 @@ export class EvidenceService {
         },
         users: { select: { nama_lengkap: true } },
       },
-      orderBy: [{ versi: 'desc' }, { waktu_unggah: 'desc' }],
+      orderBy: [{ waktu_unggah: 'desc' }, { versi: 'desc' }],
     });
 
     return moduls.map((modul) => {
@@ -304,7 +304,7 @@ export class EvidenceService {
         },
         users: { select: { nama_lengkap: true } },
       },
-      orderBy: [{ versi: 'desc' }, { waktu_unggah: 'desc' }],
+      orderBy: [{ waktu_unggah: 'desc' }, { versi: 'desc' }],
     });
 
     const versionsByIndicator: Record<

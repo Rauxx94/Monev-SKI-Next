@@ -175,7 +175,7 @@ export default function UnitsPage() {
                         {permissions?.can_edit && (
                           <button
                             aria-label={`Ubah ${unit.nama_unit}`}
-                            className="btn o min-h-8 px-2 py-1 text-xs"
+                            className="btn warn-o min-h-8 px-2 py-1 text-xs"
                             onClick={() => {
                               setName(unit.nama_unit);
                               setEditingId(unit.id_unit);

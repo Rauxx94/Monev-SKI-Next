@@ -7,6 +7,7 @@ import { useAppProfile } from '@/components/layout/AppShell';
 import LeaderDecisionModal from '@/components/approvals/LeaderDecisionModal';
 import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
 import { apiRequest } from '@/lib/api';
+import { classifyReviewNote } from '@/lib/review-notes';
 import type { ApprovalQueueItem, LeaderQueueResponse } from '@/types/approval';
 import type { EvidenceItem } from '@/types/evidence';
 
@@ -364,20 +365,27 @@ export default function ApprovalsPage() {
                       <span>Diunggah: {formatDateIndo(item.waktu_unggah)}</span>
                     </div>
 
-                    {item.catatan_temuan && (
-                      <div
-                        style={{
-                          fontSize: 11.5,
-                          color: '#92400e',
-                          background: '#fffbeb',
-                          borderRadius: 6,
-                          padding: '6px 8px',
-                          marginTop: 8,
-                        }}
-                      >
-                        <strong>Catatan evaluasi:</strong> {item.catatan_temuan}
-                      </div>
-                    )}
+                    {(() => {
+                      const note = classifyReviewNote(item.catatan_temuan);
+                      if (!note) return null;
+                      const isPim = note.source === 'pimpinan';
+                      return (
+                        <div
+                          style={{
+                            fontSize: 11.5,
+                            color: isPim ? '#92400e' : '#9f1239',
+                            background: isPim ? '#fffbeb' : '#fff1f2',
+                            borderLeft: `3px solid ${isPim ? '#f59e0b' : '#f43f5e'}`,
+                            borderRadius: 6,
+                            padding: '6px 8px',
+                            marginTop: 8,
+                          }}
+                        >
+                          <strong>{isPim ? 'Catatan Pimpinan:' : 'Catatan Evaluasi SKI:'}</strong>{' '}
+                          {note.text}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

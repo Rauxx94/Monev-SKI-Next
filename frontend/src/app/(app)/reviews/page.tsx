@@ -7,6 +7,7 @@ import { useAppProfile } from '@/components/layout/AppShell';
 import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
 import ReviewEvalModal from '@/components/reviews/ReviewEvalModal';
 import { apiRequest, trackActivity } from '@/lib/api';
+import { classifyReviewNote } from '@/lib/review-notes';
 import type { EvidenceItem } from '@/types/evidence';
 import type { ReviewQueueItem, ReviewQueueResponse } from '@/types/review';
 
@@ -646,20 +647,27 @@ export default function ReviewsPage() {
                               >
                                 {statusMeta.label}
                               </span>
-                              {item.catatan_temuan && (
-                                <div
-                                  style={{
-                                    marginTop: 5,
-                                    fontSize: 11.5,
-                                    color: '#92400e',
-                                    background: '#fef3c7',
-                                    padding: '4px 8px',
-                                    borderRadius: 6,
-                                  }}
-                                >
-                                  <strong>Temuan:</strong> {item.catatan_temuan}
-                                </div>
-                              )}
+                              {(() => {
+                                const note = classifyReviewNote(item.catatan_temuan);
+                                if (!note) return null;
+                                const isPim = note.source === 'pimpinan';
+                                return (
+                                  <div
+                                    style={{
+                                      marginTop: 5,
+                                      fontSize: 11.5,
+                                      color: isPim ? '#92400e' : '#9f1239',
+                                      background: isPim ? '#fffbeb' : '#fff1f2',
+                                      borderLeft: `3px solid ${isPim ? '#f59e0b' : '#f43f5e'}`,
+                                      padding: '4px 8px',
+                                      borderRadius: 6,
+                                    }}
+                                  >
+                                    <strong>{isPim ? 'Catatan Pimpinan:' : 'Temuan SKI:'}</strong>{' '}
+                                    {note.text}
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td style={{ textAlign: 'right' }}>
                               <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>

@@ -1,8 +1,11 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { Link2, Upload, X } from 'lucide-react';
+import { useState, type DragEvent, type FormEvent } from 'react';
+import { Download, Eye, FolderUp, Link2, Upload, X } from 'lucide-react';
+import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
 import { apiRequest } from '@/lib/api';
+import { classifyReviewNote } from '@/lib/review-notes';
+import type { EvidenceItem } from '@/types/evidence';
 
 interface EvidenceUploadModalProps {
   idJadwal: string;
@@ -11,6 +14,7 @@ interface EvidenceUploadModalProps {
   deskripsiIndikator: string;
   inputType: string;
   catatanTemuan?: string | null;
+  existingEvidence?: EvidenceItem | null;
   isChangeMode?: boolean;
   onClose: () => void;
   onSuccess: (message: string) => void;
@@ -23,6 +27,7 @@ export default function EvidenceUploadModal({
   deskripsiIndikator,
   inputType,
   catatanTemuan,
+  existingEvidence = null,
   isChangeMode = false,
   onClose,
   onSuccess,
@@ -31,8 +36,13 @@ export default function EvidenceUploadModal({
     inputType,
   );
   const [confirmChange, setConfirmChange] = useState(isChangeMode);
+  const [targetEvidenId, setTargetEvidenId] = useState<string | null>(
+    isChangeMode && existingEvidence ? existingEvidence.id_eviden : null,
+  );
+  const showUploadInputs = !existingEvidence || Boolean(targetEvidenId);
   const [uploadMode, setUploadMode] = useState<'file' | 'link'>('file');
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
   const [folderLabel, setFolderLabel] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
   const [linkTitle, setLinkTitle] = useState('');
@@ -52,6 +62,36 @@ export default function EvidenceUploadModal({
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [showPreview, setShowPreview] = useState(false);
+
+  const handleDownloadExisting = async () => {
+    if (!existingEvidence) return;
+    if (/^https?:\/\//i.test(existingEvidence.path_file)) {
+      window.open(existingEvidence.path_file, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    try {
+      const token = localStorage.getItem('monev_token');
+      const res = await fetch(
+        `http://localhost:3001/evidence/${existingEvidence.id_eviden}/download`,
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+      );
+      if (!res.ok) throw new Error('Gagal mengunduh berkas sebelumnya.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = existingEvidence.nama_file;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (error: unknown) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Gagal mengunduh berkas sebelumnya.',
+      );
+    }
+  };
 
   const togglePbjCheck = (label: string) => {
     setPbjChecks((prev) =>
@@ -68,6 +108,9 @@ export default function EvidenceUploadModal({
     formData.append('id_indikator', idIndikator);
     if (folderLabel.trim()) {
       formData.append('folder_label', folderLabel.trim());
+    }
+    if (targetEvidenId) {
+      formData.append('target_eviden_id', targetEvidenId);
     }
 
     const firstFile = selectedFiles[0] ?? null;
@@ -176,23 +219,33 @@ export default function EvidenceUploadModal({
         <div className="modal-card" style={{ maxWidth: 460 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>
-              Konfirmasi Perubahan Berkas
+              Konfirmasi Ubah File
             </h3>
             <button type="button" onClick={onClose} style={{ border: 0, background: 'none', cursor: 'pointer', color: '#64748b' }}>
               <X size={18} />
             </button>
           </div>
-          <p style={{ fontSize: 13, color: '#475569', lineHeight: 1.55, margin: '0 0 16px' }}>
-            Apakah Anda yakin ingin mengubah berkas / isian untuk{' '}
-            <strong>{deskripsiIndikator}</strong>? Perubahan akan menambahkan{' '}
-            <strong>versi baru</strong> dan tetap menyimpan riwayat versi sebelumnya.
+          <p style={{ fontSize: 13.5, color: '#334155', lineHeight: 1.55, margin: '0 0 16px' }}>
+            Yakin mau ubah file{' '}
+            <strong>{existingEvidence?.nama_file ?? deskripsiIndikator}</strong>?
+            Perubahan akan menambahkan <strong>versi baru</strong> dan tetap menyimpan
+            berkas sebelumnya di riwayat versi.
           </p>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button type="button" className="btn o" onClick={onClose}>
               Batal
             </button>
-            <button type="button" className="btn" onClick={() => setConfirmChange(false)}>
-              Ya, Ubah Berkas
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                if (existingEvidence) {
+                  setTargetEvidenId(existingEvidence.id_eviden);
+                }
+                setConfirmChange(false);
+              }}
+            >
+              Ya, Ubah File
             </button>
           </div>
         </div>
@@ -219,9 +272,95 @@ export default function EvidenceUploadModal({
           <strong>Indikator:</strong> {deskripsiIndikator}
         </div>
 
-        {catatanTemuan && (
-          <div style={{ background: '#fff1f2', borderLeft: '3px solid #f43f5e', borderRadius: 8, padding: '8px 12px', marginBottom: 14, fontSize: 12.5, color: '#9f1239' }}>
-            <strong>Catatan Temuan SKI:</strong> {catatanTemuan}
+        {(() => {
+          const note = classifyReviewNote(catatanTemuan);
+          if (!note) return null;
+          const isPim = note.source === 'pimpinan';
+          return (
+            <div
+              style={{
+                background: isPim ? '#fffbeb' : '#fff1f2',
+                borderLeft: `3px solid ${isPim ? '#f59e0b' : '#f43f5e'}`,
+                borderRadius: 8,
+                padding: '8px 12px',
+                marginBottom: 14,
+                fontSize: 12.5,
+                color: isPim ? '#92400e' : '#9f1239',
+              }}
+            >
+              <strong>{isPim ? 'Catatan Pimpinan:' : 'Catatan Temuan SKI:'}</strong>{' '}
+              {note.text}
+            </div>
+          );
+        })()}
+
+        {existingEvidence && (
+          <div
+            style={{
+              background: '#f0fdfa',
+              border: '1px solid #99f6e4',
+              borderRadius: 12,
+              padding: '10px 12px',
+              marginBottom: 14,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#0f766e' }}>
+                Berkas Sebelumnya (Masih Tersimpan)
+              </div>
+              <div
+                style={{
+                  fontSize: 13,
+                  fontWeight: 700,
+                  color: '#0f172a',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+                title={existingEvidence.nama_file}
+              >
+                {existingEvidence.nama_file}
+              </div>
+              <div style={{ fontSize: 11, color: '#475569' }}>
+                v{existingEvidence.versi} • {existingEvidence.format_file.toUpperCase()}
+                {existingEvidence.ukuran_file_mb > 0
+                  ? ` • ${existingEvidence.ukuran_file_mb.toFixed(2)} MB`
+                  : ''}
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn o sm"
+                onClick={() => setShowPreview(true)}
+              >
+                <Eye size={13} /> Pratinjau
+              </button>
+              <button
+                type="button"
+                className="btn o sm"
+                onClick={() => void handleDownloadExisting()}
+              >
+                <Download size={13} /> Unduh
+              </button>
+              {!targetEvidenId && (
+                <button
+                  type="button"
+                  className="btn o sm"
+                  onClick={() => {
+                    setTargetEvidenId(existingEvidence.id_eviden);
+                    setConfirmChange(true);
+                  }}
+                >
+                  Ubah File
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -339,10 +478,12 @@ export default function EvidenceUploadModal({
             </div>
           )}
 
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 6 }}>
-              {isStructured ? 'Lampiran Dokumen Pendukung (Opsional)' : 'Metode Pengumpulan Eviden'}
-            </div>
+          {showUploadInputs && (
+            <>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 6 }}>
+                  {isStructured ? 'Lampiran Dokumen Pendukung (Opsional)' : 'Metode Pengumpulan Eviden'}
+                </div>
             <div className="upl-view-tabs" style={{ marginBottom: 10 }}>
               <button
                 type="button"
@@ -362,20 +503,69 @@ export default function EvidenceUploadModal({
 
             {uploadMode === 'file' ? (
               <div className="page-stack" style={{ gap: 10 }}>
-                <div className="field">
+                <label
+                  onDragOver={(e: DragEvent<HTMLLabelElement>) => {
+                    e.preventDefault();
+                    setIsDragging(true);
+                  }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={(e: DragEvent<HTMLLabelElement>) => {
+                    e.preventDefault();
+                    setIsDragging(false);
+                    const dropped = Array.from(e.dataTransfer.files ?? []);
+                    if (dropped.length > 0) {
+                      setSelectedFiles(
+                        !isChangeMode && !isStructured ? dropped : [dropped[0]],
+                      );
+                    }
+                  }}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    padding: '22px 16px',
+                    borderRadius: 14,
+                    border: `2px dashed ${isDragging ? '#006a55' : '#0d9488'}`,
+                    background: isDragging ? '#e6f4f1' : '#f8fafc',
+                    cursor: 'pointer',
+                    textAlign: 'center',
+                    transition: 'background 0.15s ease, border-color 0.15s ease',
+                  }}
+                >
                   <input
                     type="file"
                     multiple={!isChangeMode && !isStructured}
                     accept=".pdf,.xls,.xlsx,.doc,.docx"
+                    style={{ display: 'none' }}
                     onChange={(e) => {
                       const list = Array.from(e.target.files ?? []);
                       setSelectedFiles(list);
                     }}
                   />
-                  <small style={{ color: '#64748b', fontSize: 11.5 }}>
-                    Format didukung: PDF, Excel (.xls/.xlsx), Word (.doc/.docx). Maksimal 50 MB per berkas. Bisa memilih lebih dari 1 berkas sekaligus.
-                  </small>
-                </div>
+                  <div
+                    style={{
+                      width: 50,
+                      height: 50,
+                      borderRadius: 14,
+                      background: '#e8f8f6',
+                      color: '#006a55',
+                      display: 'grid',
+                      placeItems: 'center',
+                      border: '1px solid rgba(13, 148, 136, 0.2)',
+                    }}
+                  >
+                    <FolderUp size={25} />
+                  </div>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: '#0f172a' }}>
+                    Klik untuk memilih berkas atau seret ke kotak folder ini
+                  </div>
+                  <div style={{ fontSize: 11.5, color: '#64748b' }}>
+                    PDF, Excel (.xls/.xlsx), Word (.doc/.docx) • Maks. 50 MB/berkas
+                    {!isChangeMode && !isStructured ? ' • Bisa pilih banyak file' : ''}
+                  </div>
+                </label>
                 {selectedFiles.length > 0 && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 130, overflowY: 'auto' }}>
                     {selectedFiles.map((file, idx) => (
@@ -443,27 +633,38 @@ export default function EvidenceUploadModal({
             )}
           </div>
 
-          <div className="field">
-            <label htmlFor="ev-folder-label">Sub-folder / Kategori Dokumen (Opsional)</label>
-            <input
-              id="ev-folder-label"
-              type="text"
-              placeholder="Contoh: SK Tim, Laporan Bulanan, Dokumentasi"
-              value={folderLabel}
-              onChange={(e) => setFolderLabel(e.target.value)}
-            />
-          </div>
+              <div className="field">
+                <label htmlFor="ev-folder-label">Sub-folder / Kategori Dokumen (Opsional)</label>
+                <input
+                  id="ev-folder-label"
+                  type="text"
+                  placeholder="Contoh: SK Tim, Laporan Bulanan, Dokumentasi"
+                  value={folderLabel}
+                  onChange={(e) => setFolderLabel(e.target.value)}
+                />
+              </div>
+            </>
+          )}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
             <button type="button" className="btn o" onClick={onClose} disabled={submitting}>
-              Batal
+              {showUploadInputs ? 'Batal' : 'Tutup'}
             </button>
-            <button type="submit" className="btn" disabled={submitting}>
-              {submitting ? 'Mengunggah...' : 'Simpan & Ajukan ke SKI'}
-            </button>
+            {showUploadInputs && (
+              <button type="submit" className="btn" disabled={submitting}>
+                {submitting ? 'Mengunggah...' : 'Simpan & Ajukan ke SKI'}
+              </button>
+            )}
           </div>
         </form>
       </div>
+      {showPreview && existingEvidence && (
+        <EvidencePreviewModal
+          evidence={existingEvidence}
+          canDownload={true}
+          onClose={() => setShowPreview(false)}
+        />
+      )}
     </div>
   );
 }

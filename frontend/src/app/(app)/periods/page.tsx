@@ -217,7 +217,7 @@ export default function PeriodsPage() {
                         <div className="flex gap-2">
                           {permissions.can_edit && (
                             <button
-                              className="btn o min-h-8 px-2 py-1 text-xs"
+                              className="btn warn-o min-h-8 px-2 py-1 text-xs"
                               onClick={() => {
                                 setName(period.nama_periode);
                                 setCycle(period.siklus);

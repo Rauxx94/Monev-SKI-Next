@@ -142,7 +142,9 @@ export class ReportsController {
           deskripsi_indikator: ind.deskripsi_indikator,
           nama_file: ev?.nama_file ?? '-',
           versi: ev?.versi ?? 0,
+          waktu_unggah: ev?.waktu_unggah?.toISOString() ?? null,
           status_eviden: ev?.status_eviden ?? 'n',
+          status_kesesuaian: rev?.status_kesesuaian ?? null,
           nama_pic: ev?.users?.nama_lengkap ?? '-',
           catatan_temuan: rev?.catatan_temuan ?? '-',
         };

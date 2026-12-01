@@ -402,7 +402,7 @@ export default function UsersPage() {
                         {canEdit && (
                           <button
                             type="button"
-                            className="btn o sm"
+                            className="btn warn-o sm"
                             onClick={() => openEditForm(u)}
                           >
                             Ubah
@@ -411,7 +411,7 @@ export default function UsersPage() {
                         {canEdit && (
                           <button
                             type="button"
-                            className="btn o sm"
+                            className={`btn sm ${u.status_aktif ? 'warn-o' : 'o'}`}
                             onClick={() => void handleToggleStatus(u)}
                           >
                             {u.status_aktif ? 'Nonaktifkan' : 'Aktifkan'}
