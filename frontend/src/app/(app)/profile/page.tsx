@@ -79,7 +79,7 @@ export default function ProfilePage() {
     };
   }, []);
 
-  const isAdmin = role === 'role-adm';
+  const isAdmin = role === 'role-adm' || role.toLowerCase() === 'admin';
   const humanRole = ROLE_LABELS[role] ?? role;
   const initials = (namaLengkap || 'AK')
     .trim()

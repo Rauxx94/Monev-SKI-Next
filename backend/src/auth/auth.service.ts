@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
@@ -98,6 +98,11 @@ export class AuthService {
     } = {};
 
     if (dto.nip_username && dto.nip_username !== user.nip_username) {
+      if (user.id_role !== 'role-adm') {
+        throw new ForbiddenException(
+          'Hanya Administrator yang berwenang mengubah NIP / Username.',
+        );
+      }
       const existingNip = await this.prisma.users.findUnique({
         where: { nip_username: dto.nip_username },
       });
