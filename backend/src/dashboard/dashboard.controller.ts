@@ -19,4 +19,10 @@ export class DashboardController {
   getDashboard(@Request() request: AuthenticatedRequest) {
     return this.dashboardService.getDashboard(request.user);
   }
+
+  @Get('notifications')
+  @RequirePermission('dash', 'can_view')
+  getNotifications(@Request() request: AuthenticatedRequest) {
+    return this.dashboardService.getNotifications(request.user);
+  }
 }

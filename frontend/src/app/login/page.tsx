@@ -6,11 +6,13 @@ import { Lock, User, AlertCircle, Loader2, Eye, EyeOff, ShieldCheck } from 'luci
 
 const demoAccounts = [
   { label: 'Administrator', username: 'admin' },
-  { label: 'PIC Keuangan', username: '19900202pic' },
-  { label: 'Anggota SKI', username: '19880303ang' },
-  { label: 'Ketua SKI', username: '19750404ket' },
-  { label: 'Pimpinan', username: '19700505pim' },
-  { label: 'Auditor Itjen', username: '19820606itj' },
+  { label: 'PIC Keuangan', username: 'keuangan' },
+  { label: 'PIC Perencanaan', username: 'perencanaan' },
+  { label: 'PIC Kepegawaian', username: 'kepegawaian' },
+  { label: 'Anggota SKI', username: 'anggota' },
+  { label: 'Ketua SKI', username: 'ketua' },
+  { label: 'Pimpinan', username: 'pimpinan' },
+  { label: 'Auditor Itjen', username: 'itjen' },
 ];
 
 export default function LoginPage() {

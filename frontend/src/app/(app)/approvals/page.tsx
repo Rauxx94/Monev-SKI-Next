@@ -8,7 +8,11 @@ import LeaderDecisionModal from '@/components/approvals/LeaderDecisionModal';
 import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
 import { apiRequest } from '@/lib/api';
 import { classifyReviewNote } from '@/lib/review-notes';
-import type { ApprovalQueueItem, LeaderQueueResponse } from '@/types/approval';
+import type {
+  ApprovalQueueItem,
+  LeaderQueueResponse,
+  RecommendationItem,
+} from '@/types/approval';
 import type { EvidenceItem } from '@/types/evidence';
 
 type ApprovalTab = 'pending' | 'approved' | 'revision';
@@ -135,6 +139,75 @@ export default function ApprovalsPage() {
         e.nama_file.toLowerCase().includes(q),
     );
   }, [activeTab, counts, searchQuery]);
+
+  const groupedByModule = useMemo(() => {
+    const recByModule = new Map<string, RecommendationItem>();
+    for (const rec of data.recommendations) {
+      if (!recByModule.has(rec.id_modul)) {
+        recByModule.set(rec.id_modul, rec);
+      }
+    }
+
+    const groups = new Map<
+      string,
+      {
+        id_modul: string;
+        nama_modul: string;
+        nama_unit: string;
+        items: ApprovalQueueItem[];
+        recommendation: RecommendationItem | null;
+      }
+    >();
+
+    for (const item of filteredItems) {
+      const existing = groups.get(item.id_modul);
+      if (existing) {
+        existing.items.push(item);
+      } else {
+        groups.set(item.id_modul, {
+          id_modul: item.id_modul,
+          nama_modul: item.nama_modul,
+          nama_unit: item.nama_unit,
+          items: [item],
+          recommendation: recByModule.get(item.id_modul) ?? null,
+        });
+      }
+    }
+
+    return Array.from(groups.values());
+  }, [filteredItems, data.recommendations]);
+
+  const handleBulkApproveModule = async (
+    moduleName: string,
+    moduleItems: ApprovalQueueItem[],
+  ) => {
+    const ids = moduleItems.map((e) => e.id_eviden);
+    if (
+      ids.length === 0 ||
+      !window.confirm(
+        `Setujui ${ids.length} berkas pada modul "${moduleName}" dan kembalikan ke SKI untuk penyelesaian akhir?`,
+      )
+    ) {
+      return;
+    }
+    setSubmittingBulk(true);
+    setErrorMessage('');
+    setSuccessMessage('');
+    try {
+      const res = await apiRequest<{ message: string }>('/approvals/leader/bulk', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      });
+      setSuccessMessage(res.message);
+      await loadQueue();
+    } catch (error: unknown) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Gagal menyetujui berkas modul.',
+      );
+    } finally {
+      setSubmittingBulk(false);
+    }
+  };
 
   const handleBulkApproveAll = async () => {
     const ids = counts.pending.map((e) => e.id_eviden);
@@ -271,8 +344,8 @@ export default function ApprovalsPage() {
             </span>
           </div>
         ) : (
-          <div>
-            {filteredItems.map((item) => {
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {groupedByModule.map((group) => {
               const statusLabel =
                 activeTab === 'pending'
                   ? 'Menunggu Approval'
@@ -299,114 +372,185 @@ export default function ApprovalsPage() {
                     : '#fecdd3';
 
               return (
-                <article
-                  key={item.id_eviden}
+                <section
+                  key={group.id_modul}
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 14,
-                    padding: '15px 4px',
-                    borderBottom: '1px solid #eef2f7',
-                    flexWrap: 'wrap',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: 14,
+                    background: '#ffffff',
+                    overflow: 'hidden',
                   }}
                 >
                   <div
                     style={{
-                      width: 42,
-                      height: 42,
-                      borderRadius: 11,
-                      display: 'grid',
-                      placeItems: 'center',
-                      background: '#f1f5f9',
-                      color: '#006a55',
-                      flexShrink: 0,
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 12,
+                      flexWrap: 'wrap',
+                      padding: '14px 16px',
+                      background: '#f8fafc',
+                      borderBottom: '1px solid #e2e8f0',
                     }}
                   >
-                    <FileText size={20} />
-                  </div>
-
-                  <div style={{ minWidth: 0, flex: '1 1 16rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <strong style={{ fontSize: 13.5, color: '#1e293b' }}>
-                        {item.nama_modul}
-                      </strong>
-                      <span
-                        style={{
-                          border: `1px solid ${statusBorder}`,
-                          background: statusBg,
-                          color: statusColor,
-                          borderRadius: 6,
-                          padding: '2px 8px',
-                          fontSize: 10.5,
-                          fontWeight: 700,
-                        }}
-                      >
-                        {statusLabel}
-                      </span>
-                    </div>
-
-                    <div style={{ fontSize: 12.5, color: '#475569', marginTop: 4 }}>
-                      {item.deskripsi_indikator}
-                    </div>
-
-                    <div style={{ display: 'flex', gap: '6px 14px', flexWrap: 'wrap', fontSize: 11.5, color: '#64748b', marginTop: 6 }}>
-                      <span>
-                        Unit: <strong style={{ color: '#334155' }}>{item.nama_unit}</strong>
-                      </span>
-                      <span>
-                        PIC: <strong style={{ color: '#334155' }}>{item.nama_pic}</strong>
-                      </span>
-                      <span>
-                        {/^https?:\/\//i.test(item.path_file)
-                          ? `Tautan ${item.format_file.toUpperCase()}`
-                          : `${item.ukuran_file_mb.toFixed(2)} MB`}{' '}
-                        · Versi {item.versi}
-                      </span>
-                      <span>Diunggah: {formatDateIndo(item.waktu_unggah)}</span>
-                    </div>
-
-                    {(() => {
-                      const note = classifyReviewNote(item.catatan_temuan);
-                      if (!note) return null;
-                      const isPim = note.source === 'pimpinan';
-                      return (
-                        <div
+                    <div style={{ minWidth: 0, flex: '1 1 18rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#0f172a' }}>
+                          {group.nama_modul}
+                        </h2>
+                        <span className="tag">{group.nama_unit}</span>
+                        <span
                           style={{
-                            fontSize: 11.5,
-                            color: isPim ? '#92400e' : '#9f1239',
-                            background: isPim ? '#fffbeb' : '#fff1f2',
-                            borderLeft: `3px solid ${isPim ? '#f59e0b' : '#f43f5e'}`,
-                            borderRadius: 6,
-                            padding: '6px 8px',
-                            marginTop: 8,
+                            border: `1px solid ${statusBorder}`,
+                            background: statusBg,
+                            color: statusColor,
+                            borderRadius: 99,
+                            padding: '2px 9px',
+                            fontSize: 11,
+                            fontWeight: 700,
                           }}
                         >
-                          <strong>{isPim ? 'Catatan Pimpinan:' : 'Catatan Evaluasi SKI:'}</strong>{' '}
-                          {note.text}
-                        </div>
-                      );
-                    })()}
-                  </div>
+                          {group.items.length} berkas
+                        </span>
+                      </div>
+                      {group.recommendation?.poin_rekomendasi ? (
+                        <p style={{ margin: '6px 0 0', fontSize: 12, color: '#075e57' }}>
+                          <strong>Rekomendasi Ketua SKI:</strong> {group.recommendation.poin_rekomendasi}
+                        </p>
+                      ) : null}
+                    </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      className="btn o sm"
-                      onClick={() => setPreviewTarget(toEvidenceItem(item))}
-                    >
-                      Lihat Berkas
-                    </button>
                     {activeTab === 'pending' && canApprove && (
                       <button
                         type="button"
                         className="btn sm"
-                        onClick={() => setDecisionTarget(item)}
+                        disabled={submittingBulk}
+                        onClick={() => void handleBulkApproveModule(group.nama_modul, group.items)}
                       >
-                        Tinjau &amp; Keputusan
+                        Setujui Modul Ini ({group.items.length})
                       </button>
                     )}
                   </div>
-                </article>
+
+                  <div style={{ padding: '0 16px' }}>
+                    {group.items.map((item, idx) => (
+                      <article
+                        key={item.id_eviden}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 14,
+                          padding: '14px 0',
+                          borderBottom:
+                            idx < group.items.length - 1 ? '1px solid #eef2f7' : 'none',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: 40,
+                            height: 40,
+                            borderRadius: 10,
+                            display: 'grid',
+                            placeItems: 'center',
+                            background: '#f1f5f9',
+                            color: '#006a55',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <FileText size={19} />
+                        </div>
+
+                        <div style={{ minWidth: 0, flex: '1 1 16rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <strong style={{ fontSize: 13.5, color: '#1e293b' }}>
+                              {item.deskripsi_indikator}
+                            </strong>
+                            <span
+                              style={{
+                                border: `1px solid ${statusBorder}`,
+                                background: statusBg,
+                                color: statusColor,
+                                borderRadius: 6,
+                                padding: '2px 8px',
+                                fontSize: 10.5,
+                                fontWeight: 700,
+                              }}
+                            >
+                              {statusLabel}
+                            </span>
+                          </div>
+
+                          <div
+                            style={{
+                              display: 'flex',
+                              gap: '6px 14px',
+                              flexWrap: 'wrap',
+                              fontSize: 11.5,
+                              color: '#64748b',
+                              marginTop: 6,
+                            }}
+                          >
+                            <span>
+                              Berkas: <strong style={{ color: '#334155' }}>{item.nama_file}</strong>
+                            </span>
+                            <span>
+                              PIC: <strong style={{ color: '#334155' }}>{item.nama_pic}</strong>
+                            </span>
+                            <span>
+                              {/^https?:\/\//i.test(item.path_file)
+                                ? `Tautan ${item.format_file.toUpperCase()}`
+                                : `${item.ukuran_file_mb.toFixed(2)} MB`}{' '}
+                              · Versi {item.versi}
+                            </span>
+                            <span>Diunggah: {formatDateIndo(item.waktu_unggah)}</span>
+                          </div>
+
+                          {(() => {
+                            const note = classifyReviewNote(item.catatan_temuan);
+                            if (!note) return null;
+                            const isPim = note.source === 'pimpinan';
+                            return (
+                              <div
+                                style={{
+                                  fontSize: 11.5,
+                                  color: isPim ? '#92400e' : '#9f1239',
+                                  background: isPim ? '#fffbeb' : '#fff1f2',
+                                  borderLeft: `3px solid ${isPim ? '#f59e0b' : '#f43f5e'}`,
+                                  borderRadius: 6,
+                                  padding: '6px 8px',
+                                  marginTop: 8,
+                                }}
+                              >
+                                <strong>{isPim ? 'Catatan Pimpinan:' : 'Catatan Evaluasi SKI:'}</strong>{' '}
+                                {note.text}
+                              </div>
+                            );
+                          })()}
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="btn o sm"
+                            onClick={() => setPreviewTarget(toEvidenceItem(item))}
+                          >
+                            Lihat Berkas
+                          </button>
+                          {activeTab === 'pending' && canApprove && (
+                            <button
+                              type="button"
+                              className="btn sm"
+                              onClick={() => setDecisionTarget(item)}
+                            >
+                              Tinjau &amp; Keputusan
+                            </button>
+                          )}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </section>
               );
             })}
           </div>

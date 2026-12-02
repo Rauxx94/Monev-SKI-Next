@@ -3,6 +3,7 @@
 import {
   createContext,
   useEffect,
+  useRef,
   useState,
   useContext,
   type ReactNode,
@@ -12,6 +13,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Activity,
+  Bell,
   Building2,
   CalendarDays,
   ClipboardCheck,
@@ -77,6 +79,40 @@ export function useAppProfile() {
 
 interface AppShellProps {
   children: ReactNode;
+}
+
+interface UpcomingDeadlineItem {
+  id_modul: string;
+  nama_modul: string;
+  nama_unit: string;
+  nama_periode: string;
+  tenggat_unggah: string;
+  days_left: number;
+  is_overdue: boolean;
+  is_locked: boolean;
+  done_count: number;
+  total_count: number;
+  pending_count: number;
+}
+
+interface NotificationsSummary {
+  pending_review_count: number;
+  pending_approval_count: number;
+  pending_revision_count: number;
+  unuploaded_count: number;
+  upload_action_count: number;
+  upcoming_deadline_count: number;
+  upcoming_deadlines: UpcomingDeadlineItem[];
+}
+
+function formatDeadlineDate(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '-';
+  return date.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
 interface MenuItem {
@@ -200,6 +236,9 @@ export default function AppShell({ children }: AppShellProps) {
   const [retry, setRetry] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationsSummary | null>(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const notifWrapRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -248,6 +287,47 @@ export default function AppShell({ children }: AppShellProps) {
       active = false;
     };
   }, [retry, router]);
+
+  useEffect(() => {
+    if (status !== 'ready' || !profile) return;
+    if (profile.role === 'role-itj' || !profile.permissions.dash?.can_view) return;
+    const token = localStorage.getItem('monev_token');
+    if (!token) return;
+
+    let active = true;
+    fetch('http://localhost:3001/dashboard/notifications', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = (await response.json()) as NotificationsSummary;
+        if (active) {
+          setNotifications(data);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [status, profile, pathname]);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        notifWrapRef.current &&
+        event.target instanceof Node &&
+        !notifWrapRef.current.contains(event.target)
+      ) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [notifOpen]);
 
   const handleLogout = () => {
     localStorage.removeItem('monev_token');
@@ -371,6 +451,17 @@ export default function AppShell({ children }: AppShellProps) {
                       );
                     }
 
+                    const badgeCount =
+                      item.key === 'rev'
+                        ? (notifications?.pending_review_count ?? 0)
+                        : item.key === 'apm'
+                          ? (notifications?.pending_approval_count ?? 0)
+                          : item.key === 'upl'
+                            ? (notifications?.upload_action_count ?? 0)
+                            : item.key === 'jdw'
+                              ? (notifications?.upcoming_deadline_count ?? 0)
+                              : 0;
+
                     return (
                       <Link
                         href={item.href}
@@ -382,6 +473,9 @@ export default function AppShell({ children }: AppShellProps) {
                       >
                         <span className="nav-icon"><Icon size={19} /></span>
                         <span className="nav-txt">{item.label}</span>
+                        {badgeCount > 0 ? (
+                          <span className="nav-badge">{badgeCount}</span>
+                        ) : null}
                       </Link>
                     );
                   })}
@@ -420,6 +514,164 @@ export default function AppShell({ children }: AppShellProps) {
               <small>Satuan Kepatuhan Internal · BBPK Jakarta</small>
             </div>
             <div className="ua">
+              {profile.role !== 'role-itj' && profile.permissions.dash?.can_view ? (
+                <div className="hd-notif-wrap" ref={notifWrapRef}>
+                  {(() => {
+                    const totalAlerts =
+                      (profile.permissions.rev?.can_view
+                        ? (notifications?.pending_review_count ?? 0)
+                        : 0) +
+                      (profile.permissions.apm?.can_view
+                        ? (notifications?.pending_approval_count ?? 0)
+                        : 0) +
+                      (profile.permissions.upl?.can_view
+                        ? (notifications?.upload_action_count ?? 0)
+                        : 0) +
+                      (notifications?.upcoming_deadline_count ?? 0);
+
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          className="hd-notif-btn"
+                          aria-label="Notifikasi pengawasan"
+                          aria-expanded={notifOpen}
+                          onClick={() => setNotifOpen((value) => !value)}
+                        >
+                          <Bell size={17} />
+                          {totalAlerts > 0 ? (
+                            <span className="hd-notif-count">
+                              {totalAlerts > 99 ? '99+' : totalAlerts}
+                            </span>
+                          ) : null}
+                        </button>
+                        {notifOpen ? (
+                          <div className="hd-notif-pop" role="dialog" aria-label="Ringkasan Notifikasi">
+                            <div className="hd-notif-head">
+                              <strong>Notifikasi Pengawasan</strong>
+                              <span>
+                                {totalAlerts > 0 ? `${totalAlerts} perlu perhatian` : 'Semua aman'}
+                              </span>
+                            </div>
+                            <div className="hd-notif-body">
+                              <div className="hd-notif-section">Antrean Berkas &amp; Penilaian</div>
+                              {profile.permissions.rev?.can_view &&
+                              (notifications?.pending_review_count ?? 0) > 0 ? (
+                                <Link
+                                  href="/reviews"
+                                  className="hd-notif-item"
+                                  onClick={() => setNotifOpen(false)}
+                                >
+                                  <div>
+                                    <div className="hd-notif-item-title">
+                                      Eviden Belum Dinilai SKI
+                                    </div>
+                                    <div className="hd-notif-item-sub">
+                                      Menunggu review &amp; cross-check indikator
+                                    </div>
+                                  </div>
+                                  <span className="hd-notif-pill">
+                                    {notifications?.pending_review_count} file
+                                  </span>
+                                </Link>
+                              ) : null}
+                              {profile.permissions.apm?.can_view &&
+                              (notifications?.pending_approval_count ?? 0) > 0 ? (
+                                <Link
+                                  href="/approvals"
+                                  className="hd-notif-item"
+                                  onClick={() => setNotifOpen(false)}
+                                >
+                                  <div>
+                                    <div className="hd-notif-item-title">
+                                      Menunggu Approval
+                                    </div>
+                                    <div className="hd-notif-item-sub">
+                                      Berkas siap diverifikasi / diputuskan
+                                    </div>
+                                  </div>
+                                  <span className="hd-notif-pill warn">
+                                    {notifications?.pending_approval_count} file
+                                  </span>
+                                </Link>
+                              ) : null}
+                              {profile.permissions.upl?.can_view &&
+                              (notifications?.upload_action_count ?? 0) > 0 ? (
+                                <Link
+                                  href="/evidence"
+                                  className="hd-notif-item"
+                                  onClick={() => setNotifOpen(false)}
+                                >
+                                  <div>
+                                    <div className="hd-notif-item-title">
+                                      Tagihan &amp; Tindak Lanjut PIC
+                                    </div>
+                                    <div className="hd-notif-item-sub">
+                                      {notifications?.pending_revision_count ?? 0} revisi ·{' '}
+                                      {notifications?.unuploaded_count ?? 0} belum diunggah
+                                    </div>
+                                  </div>
+                                  <span className="hd-notif-pill">
+                                    {notifications?.upload_action_count} item
+                                  </span>
+                                </Link>
+                              ) : null}
+                              {!((profile.permissions.rev?.can_view &&
+                                (notifications?.pending_review_count ?? 0) > 0) ||
+                                (profile.permissions.apm?.can_view &&
+                                  (notifications?.pending_approval_count ?? 0) > 0) ||
+                                (profile.permissions.upl?.can_view &&
+                                  (notifications?.upload_action_count ?? 0) > 0)) ? (
+                                <div className="hd-notif-item-sub">
+                                  Tidak ada antrean berkas yang menunggu aksi Anda.
+                                </div>
+                              ) : null}
+
+                              <div className="hd-notif-section">Tenggat Upload Modul</div>
+                              {(notifications?.upcoming_deadlines.length ?? 0) > 0 ? (
+                                notifications?.upcoming_deadlines.map((dl) => {
+                                  const pillClass =
+                                    dl.is_overdue || dl.days_left <= 3
+                                      ? 'hd-notif-pill'
+                                      : dl.days_left <= 14
+                                        ? 'hd-notif-pill warn'
+                                        : 'hd-notif-pill info';
+                                  const pillText = dl.is_overdue
+                                    ? `Lewat ${Math.abs(dl.days_left)} hr`
+                                    : dl.days_left === 0
+                                      ? 'Hari ini'
+                                      : `H-${dl.days_left}`;
+
+                                  return (
+                                    <Link
+                                      key={dl.id_modul}
+                                      href={profile.role === 'role-pic' ? '/evidence' : '/periods'}
+                                      className="hd-notif-item"
+                                      onClick={() => setNotifOpen(false)}
+                                    >
+                                      <div>
+                                        <div className="hd-notif-item-title">{dl.nama_modul}</div>
+                                        <div className="hd-notif-item-sub">
+                                          {dl.nama_unit} · Tenggat {formatDeadlineDate(dl.tenggat_unggah)} ({dl.done_count}/{dl.total_count})
+                                        </div>
+                                      </div>
+                                      <span className={pillClass}>{pillText}</span>
+                                    </Link>
+                                  );
+                                })
+                              ) : (
+                                <div className="hd-notif-empty">
+                                  Tidak ada modul yang mendekati tenggat upload.
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ) : null}
+                      </>
+                    );
+                  })()}
+                </div>
+              ) : null}
               <a
                 href="https://portal.bbpkjakarta.or.id/"
                 target="_blank"

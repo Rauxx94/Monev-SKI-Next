@@ -203,4 +203,164 @@ export class DashboardService {
       activity_logs: activityLogs,
     };
   }
+
+  async getNotifications(user: DashboardRequestUser) {
+    if (user.id_role === 'role-pic' && !user.id_unit) {
+      throw new ForbiddenException('Akun PIC belum terhubung ke unit kerja.');
+    }
+
+    // RF-25: Peran Itjen tidak menerima metrik progres atau antrean review/approval
+    if (user.id_role === 'role-itj') {
+      return {
+        pending_review_count: 0,
+        pending_approval_count: 0,
+        pending_revision_count: 0,
+        unuploaded_count: 0,
+        upload_action_count: 0,
+        upcoming_deadline_count: 0,
+        upcoming_deadlines: [],
+      };
+    }
+
+    const isPic = user.id_role === 'role-pic';
+    const moduls = await this.prisma.moduls.findMany({
+      where: {
+        status_template: 'terbit',
+        jadwal_moduls: { some: {} },
+        ...(isPic && user.id_unit ? { id_unit_pic: user.id_unit } : {}),
+      },
+      include: {
+        units: { select: { id_unit: true, nama_unit: true } },
+        indikators: { select: { id_indikator: true } },
+        jadwal_moduls: {
+          include: {
+            periodes: { select: { nama_periode: true, siklus: true, tahun: true } },
+          },
+          orderBy: { tenggat_unggah: 'desc' },
+          take: 1,
+        },
+      },
+      orderBy: { nama_modul: 'asc' },
+    });
+
+    const moduleIds = moduls.map((m) => m.id_modul);
+    const allEvidens =
+      moduleIds.length > 0
+        ? await this.prisma.evidens.findMany({
+            where: {
+              indikators: { id_modul: { in: moduleIds } },
+              status_eviden: { not: 'n' },
+            },
+            orderBy: [{ versi: 'desc' }, { waktu_unggah: 'desc' }],
+          })
+        : [];
+
+    const latestByPair = new Map<string, (typeof allEvidens)[number]>();
+    for (const ev of allEvidens) {
+      const key = `${ev.id_jadwal}::${ev.id_indikator}`;
+      if (!latestByPair.has(key)) {
+        latestByPair.set(key, ev);
+      }
+    }
+    const latestEvidens = Array.from(latestByPair.values());
+    const evByPair = latestByPair;
+
+    const pendingReviewCount = latestEvidens.filter(
+      (ev) => ev.status_eviden === 'u' || ev.status_eviden === 'p',
+    ).length;
+
+    const pendingKetuaCount = latestEvidens.filter(
+      (ev) => ev.status_eviden === 'o',
+    ).length;
+
+    const pendingPimpinanCount = latestEvidens.filter(
+      (ev) => ev.status_eviden === 'a',
+    ).length;
+
+    const pendingApprovalCount =
+      user.id_role === 'role-ket'
+        ? pendingKetuaCount
+        : user.id_role === 'role-pim'
+          ? pendingPimpinanCount
+          : user.id_role === 'role-adm'
+            ? pendingKetuaCount + pendingPimpinanCount
+            : 0;
+
+    const pendingRevisionCount = latestEvidens.filter(
+      (ev) => ev.status_eviden === 'r',
+    ).length;
+
+    let unuploadedCount = 0;
+    const now = Date.now();
+    const deadlines: Array<{
+      id_modul: string;
+      nama_modul: string;
+      nama_unit: string;
+      nama_periode: string;
+      tenggat_unggah: string;
+      days_left: number;
+      is_overdue: boolean;
+      is_locked: boolean;
+      done_count: number;
+      total_count: number;
+      pending_count: number;
+    }> = [];
+
+    for (const m of moduls) {
+      const sch = m.jadwal_moduls[0] ?? null;
+      if (!sch) continue;
+
+      const total = m.indikators.length;
+      let done = 0;
+      for (const ind of m.indikators) {
+        const ev = evByPair.get(`${sch.id_jadwal}::${ind.id_indikator}`);
+        if (ev && ev.status_eviden !== 'n' && ev.status_eviden !== 'r') {
+          done += 1;
+        } else if (!ev) {
+          unuploadedCount += 1;
+        }
+      }
+
+      const pending = Math.max(0, total - done);
+      const deadlineMs = sch.tenggat_unggah.getTime();
+      const daysLeft = Math.ceil((deadlineMs - now) / (1000 * 60 * 60 * 24));
+      const isOverdue = deadlineMs < now;
+
+      if (pending > 0 || (daysLeft <= 14 && !sch.is_locked)) {
+        deadlines.push({
+          id_modul: m.id_modul,
+          nama_modul: m.nama_modul,
+          nama_unit: m.units?.nama_unit ?? '-',
+          nama_periode: sch.periodes?.nama_periode ?? '-',
+          tenggat_unggah: sch.tenggat_unggah.toISOString(),
+          days_left: daysLeft,
+          is_overdue: isOverdue,
+          is_locked: Boolean(sch.is_locked),
+          done_count: done,
+          total_count: total,
+          pending_count: pending,
+        });
+      }
+    }
+
+    deadlines.sort(
+      (a, b) =>
+        new Date(a.tenggat_unggah).getTime() -
+        new Date(b.tenggat_unggah).getTime(),
+    );
+
+    const upcomingDeadlineCount = deadlines.filter(
+      (d) => d.pending_count > 0 && d.days_left <= 14,
+    ).length;
+
+    return {
+      pending_review_count: pendingReviewCount,
+      pending_approval_count: pendingApprovalCount,
+      pending_revision_count: pendingRevisionCount,
+      unuploaded_count: unuploadedCount,
+      upload_action_count: pendingRevisionCount + unuploadedCount,
+      upcoming_deadline_count: upcomingDeadlineCount,
+      upcoming_deadlines: deadlines.slice(0, 6),
+    };
+  }
 }
