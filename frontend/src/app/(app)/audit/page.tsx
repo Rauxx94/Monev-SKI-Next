@@ -137,7 +137,6 @@ export default function AuditPage() {
                   <th>Peran Saat Aksi</th>
                   <th>Jenis Aksi</th>
                   <th>Objek Target</th>
-                  <th>IP Address</th>
                 </tr>
               </thead>
               <tbody>
@@ -157,7 +156,6 @@ export default function AuditPage() {
                       <span className="tag">{log.jenis_aksi}</span>
                     </td>
                     <td style={{ fontSize: 12.5 }}>{log.objek_target}</td>
-                    <td><code>{log.ip_address}</code></td>
                   </tr>
                 ))}
               </tbody>

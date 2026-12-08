@@ -49,6 +49,7 @@ const permissionMatrix: Partial<
   'role-ang': {
     dash: viewOnly,
     mod: { ...createEditDelete, can_download: true },
+    upl: { ...createEditDelete, can_download: true },
     rev: { ...viewOnly, can_edit: true, can_download: true },
     aud: viewOnly,
   },

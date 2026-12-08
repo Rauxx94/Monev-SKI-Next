@@ -480,7 +480,7 @@ export default function ProfilePage() {
               }}
             >
               <Lock size={15} />
-              2. Ubah Kata Sandi (Opsional)
+              2. Ubah Kata Password (Opsional)
             </h4>
             <p style={{ margin: '0 0 14px', fontSize: 12, color: '#64748b' }}>
               Kosongkan seluruh kolom kata sandi di bawah jika Anda tidak ingin mengubah kata sandi akun saat ini.
