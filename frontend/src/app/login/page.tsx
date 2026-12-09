@@ -1,19 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Lock, User, AlertCircle, Loader2, Eye, EyeOff, ShieldCheck } from 'lucide-react';
-
-const demoAccounts = [
-  { label: 'Administrator', username: 'admin' },
-  { label: 'PIC Keuangan', username: 'keuangan' },
-  { label: 'PIC Perencanaan', username: 'perencanaan' },
-  { label: 'PIC Kepegawaian', username: 'kepegawaian' },
-  { label: 'Anggota SKI', username: 'anggota' },
-  { label: 'Ketua SKI', username: 'ketua' },
-  { label: 'Pimpinan', username: 'pimpinan' },
-  { label: 'Auditor Itjen', username: 'itjen' },
-];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -22,7 +12,6 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [demoUsername, setDemoUsername] = useState('');
 
   const submitLogin = async (username: string, loginPassword: string) => {
     setLoading(true);
@@ -67,47 +56,110 @@ export default function LoginPage() {
     return submitLogin(nipUsername, password);
   };
 
-  const handleDemoLogin = (username: string) => {
-    setNipUsername(username);
-    setPassword('password123');
-    return submitLogin(username, 'password123');
-  };
-
   return (
-    <main className="min-h-screen min-h-[100dvh] grid bg-[#087066] text-slate-900 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <section className="flex min-h-[min(260px,40svh)] flex-col justify-center px-5 py-7 text-white md:min-h-screen md:px-8 lg:px-14 md:py-10">
-        <div className="mx-auto mb-5 flex items-center gap-3.5 md:mx-0 md:mb-8">
-          <div className="grid h-[60px] w-[60px] shrink-0 place-items-center rounded-full border-[8px] border-white/15 bg-white text-[14px] font-extrabold text-[#075e57] shadow-sm">
-            BBPK
-          </div>
-          <div className="leading-tight">
-            <p className="text-[19px] font-bold">BBPK Jakarta</p>
-            <p className="mt-0.5 text-sm opacity-85">Balai Besar Pelatihan Kesehatan</p>
-          </div>
-        </div>
+    <main className="min-h-screen min-h-[100dvh] grid bg-[#f4f8f7] text-slate-900 md:grid-cols-2">
+      {/* Left Hero Panel with Gradient & Decorative Accents */}
+      <section
+        className="relative flex min-h-[min(320px,44svh)] flex-col justify-center overflow-hidden px-6 py-10 text-white md:min-h-screen md:px-12 lg:px-16"
+        style={{
+          background:
+            'linear-gradient(135deg, #0d9488 0%, #075e57 62%, #064e48 100%)',
+        }}
+      >
+        {/* Decorative Circle & Dot-Grid Accents */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-white/10 blur-[2px]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-28 -left-24 h-72 w-72 rounded-full bg-teal-300/10"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-10 bottom-10 h-40 w-40 rounded-full border border-white/15"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-20"
+          style={{
+            backgroundImage:
+              'radial-gradient(rgba(255,255,255,0.45) 1px, transparent 1px)',
+            backgroundSize: '24px 24px',
+          }}
+        />
 
-        <div className="text-center md:text-left">
-          <h1 className="m-0 text-[34px] font-extrabold leading-none tracking-[-1.5px] md:text-[clamp(40px,6vw,68px)]">
+        <div className="relative z-10 mx-auto w-full max-w-[520px] md:mx-0">
+          <div className="mb-6 flex items-center gap-3.5 md:mb-8">
+            <div className="grid h-[54px] w-[54px] shrink-0 place-items-center rounded-2xl border border-white/30 bg-white p-1.5 shadow-md">
+              <Image
+                src="/assets/images/logo-kemenkes-bbpk.png"
+                alt="Logo BBPK Jakarta"
+                width={42}
+                height={42}
+                className="h-full w-full object-contain"
+                priority
+              />
+            </div>
+            <div className="leading-tight">
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-teal-100/90">
+                Kementerian Kesehatan RI
+              </p>
+              <p className="mt-0.5 text-lg font-extrabold tracking-tight text-white">
+                BBPK JAKARTA
+              </p>
+            </div>
+          </div>
+
+          <h1 className="m-0 text-[34px] font-extrabold leading-tight tracking-[-0.8px] text-white md:text-[44px]">
             MONEV SKI
           </h1>
-          <div className="mx-auto my-4 h-[5px] w-20 rounded-full bg-[#5eead4] md:mx-0 md:my-5" />
-          <p className="mx-auto max-w-[460px] text-[14px] leading-[1.55] md:mx-0 md:text-[18px]">
-            Monitoring kepatuhan internal BBPK Jakarta.
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            {[
+              'Jadwal Pengawasan',
+              'Upload & Tindak Lanjut',
+              'Review & Approval',
+              'Audit Trail',
+            ].map((pill) => (
+              <span
+                key={pill}
+                className="rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11.5px] font-semibold text-white backdrop-blur-xs"
+              >
+                {pill}
+              </span>
+            ))}
+          </div>
+
+          <p className="mt-5 max-w-[460px] text-[14px] leading-relaxed text-teal-50/95 md:text-[15.5px]">
+            Monitoring review, tindak lanjut, dan repositori eviden Satuan
+            Kepatuhan Internal dalam satu tempat.
           </p>
-          <div className="mx-auto my-4 h-px max-w-[520px] bg-white/25 md:mx-0 md:my-5" />
-          <p className="text-[11px] opacity-85 md:text-xs">
+
+          <div className="my-5 h-px max-w-[460px] bg-white/20" />
+          <p className="text-[11.5px] text-teal-100/80 md:text-xs">
             Sekretariat Jenderal, Kementerian Kesehatan RI · (021) 7657625
           </p>
         </div>
       </section>
 
-      <section className="flex items-center justify-center bg-[#087066] px-3.5 pb-8 pt-4 md:px-7 md:py-7">
-        <div className="w-full max-w-[420px] rounded-[20px] bg-white p-5 shadow-[0_8px_24px_rgba(0,0,0,.12)] md:p-6 lg:p-8">
-          <h2 className="mb-1 text-[26px] font-bold tracking-tight text-[#075e57] md:text-[28px]">
-            Masuk Sistem
+      {/* Right Login Card Panel */}
+      <section className="relative flex items-center justify-center overflow-hidden bg-[#f4f8f7] px-5 py-10 md:px-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-teal-500/5"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-20 -left-16 h-64 w-64 rounded-full bg-emerald-500/5"
+        />
+
+        <div className="relative z-10 w-full max-w-[400px] rounded-[20px] border border-slate-200/80 bg-white p-6 shadow-[0_14px_40px_rgba(15,23,42,0.08)] md:p-8">
+          <h2 className="mb-1 text-[23px] font-bold tracking-tight text-slate-900">
+            Masuk MONEV SKI
           </h2>
-          <p className="mb-[18px] text-sm text-slate-500">
-            Masuk dengan akun BBPK Jakarta.
+          <p className="mb-5 text-[13px] text-slate-500">
+            Gunakan akun pegawai penugasan BBPK Jakarta.
           </p>
 
           {errorMessage && (
@@ -118,8 +170,8 @@ export default function LoginPage() {
           )}
 
           <form onSubmit={handleLogin}>
-            <label className="block text-xs font-semibold text-slate-500">
-              Username / NIP
+            <label className="block text-xs font-semibold text-slate-600">
+              NIP / Username
             </label>
             <div className="relative mb-3.5 mt-1.5">
               <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-[#0a8f83]">
@@ -135,10 +187,10 @@ export default function LoginPage() {
               />
             </div>
 
-            <label className="block text-xs font-semibold text-slate-500">
+            <label className="block text-xs font-semibold text-slate-600">
               Kata Sandi
             </label>
-            <div className="relative mb-4 mt-1.5">
+            <div className="relative mb-5 mt-1.5">
               <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-[#0a8f83]">
                 <Lock className="h-[18px] w-[18px]" />
               </span>
@@ -179,51 +231,15 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {process.env.NODE_ENV !== 'production' && (
-            <section className="mt-5 border-t border-slate-200 pt-4">
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <h3 className="text-xs font-bold text-slate-700">Akses Cepat Pengujian</h3>
-                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                  Lokal
-                </span>
-              </div>
-              <label htmlFor="demoAccount" className="sr-only">
-                Pilih akun pengujian
-              </label>
-              <select
-                id="demoAccount"
-                value={demoUsername}
-                disabled={loading}
-                onChange={(event) => {
-                  const username = event.target.value;
-                  setDemoUsername(username);
-                  if (username) void handleDemoLogin(username);
-                }}
-                className="h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 outline-none transition focus:border-[#0d9488] focus:bg-white focus:ring-2 focus:ring-[#0d9488]/10 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <option value="">Pilih akun untuk langsung masuk</option>
-                {demoAccounts.map((account) => (
-                  <option key={account.username} value={account.username}>
-                    {account.label}
-                  </option>
-                ))}
-              </select>
-              <p className="mt-2 text-[10px] leading-4 text-slate-500">
-                Menggunakan akun uji dari seed lokal. Shortcut ini hanya tampil di mode non-produksi.
-              </p>
-            </section>
-          )}
-
-          <div className="my-4 h-px bg-slate-200" />
-          <p className="m-0 text-center text-xs text-slate-500">
-            Bantuan:{' '}
+          <p className="mt-4 text-center text-[11.5px] text-slate-500">
+            Belum punya akses? Hubungi admin SKI. ·{' '}
             <a
               href="https://portal.bbpkjakarta.or.id"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-semibold text-[#0a8f83]"
+              className="font-semibold text-[#0a8f83] hover:underline"
             >
-              Portal BBPK
+              Portal BBPK ↗
             </a>
           </p>
         </div>

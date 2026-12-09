@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Check,
   ChevronLeft,
@@ -9,9 +9,14 @@ import {
   FileText,
   Folder,
   List,
+  MoreVertical,
   Paperclip,
+  Pencil,
+  Plus,
   Search,
   Trash2,
+  Upload,
+  X,
 } from 'lucide-react';
 import { useAppProfile } from '@/components/layout/AppShell';
 import TemplatePreviewModal from '@/components/common/TemplatePreviewModal';
@@ -131,6 +136,9 @@ function getStatusBadge(ev: EvidenceItem | undefined): {
   if (ev.status_eviden === 'r') {
     return { label: 'Perlu Tindak Lanjut', bg: '#ffe4e6', color: '#9f1239', border: '#fecdd3' };
   }
+  if (ev.status_eviden === 't') {
+    return { label: 'Pending (Review Berikutnya)', bg: '#fef3c7', color: '#92400e', border: '#fde68a' };
+  }
   if (ev.status_eviden === 'f' || ev.status_eviden === 's') {
     return { label: 'Sesuai (Disetujui)', bg: '#dcfce7', color: '#166534', border: '#bbf7d0' };
   }
@@ -146,6 +154,7 @@ function getStatusBadge(ev: EvidenceItem | undefined): {
 export default function EvidencePage() {
   const profile = useAppProfile();
   const perms = profile?.permissions.upl;
+  const canEditModule = Boolean(profile?.permissions.mod.can_edit);
 
   const [catalog, setCatalog] = useState<EvidenceCatalogModule[]>([]);
   const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
@@ -173,6 +182,23 @@ export default function EvidencePage() {
   const [previewTarget, setPreviewTarget] = useState<EvidenceItem | null>(null);
   const [templatePreviewTarget, setTemplatePreviewTarget] =
     useState<TemplateItem | null>(null);
+  const [editModModalOpen, setEditModModalOpen] = useState(false);
+  const [editModName, setEditModName] = useState('');
+  const [savingMod, setSavingMod] = useState(false);
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [templateFile, setTemplateFile] = useState<File | null>(null);
+  const [uploadingTemplate, setUploadingTemplate] = useState(false);
+  const [editIndTarget, setEditIndTarget] = useState<{
+    id_indikator: string;
+    deskripsi_indikator: string;
+  } | null>(null);
+  const [savingInd, setSavingInd] = useState(false);
+  const [indDetailTarget, setIndDetailTarget] = useState<{
+    nomor: string;
+    fileLabel: string;
+    ind: EvidenceModuleDetail['indikators'][number];
+    ev: EvidenceItem | undefined;
+  } | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
@@ -449,6 +475,109 @@ export default function EvidencePage() {
       return true;
     });
 
+    const handleSaveModuleName = async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (!editModName.trim()) return;
+      setSavingMod(true);
+      setErrorMessage('');
+      setSuccessMessage('');
+      try {
+        await apiRequest(`/modules/${detail.modul.id_modul}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ nama_modul: editModName.trim() }),
+        });
+        setEditModModalOpen(false);
+        setSuccessMessage('Nama modul pengawasan berhasil diperbarui.');
+        await loadDetail(detail.modul.id_modul);
+        await loadCatalog();
+      } catch (error: unknown) {
+        setErrorMessage(
+          error instanceof Error ? error.message : 'Gagal memperbarui nama modul.',
+        );
+      } finally {
+        setSavingMod(false);
+      }
+    };
+
+    const handleUploadTemplate = async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (!templateFile) return;
+      setUploadingTemplate(true);
+      setErrorMessage('');
+      setSuccessMessage('');
+      try {
+        const formData = new FormData();
+        formData.append('template_file', templateFile);
+        const token =
+          typeof window !== 'undefined' ? localStorage.getItem('monev_token') : null;
+        const res = await fetch(
+          `${API_BASE_URL}/modules/${detail.modul.id_modul}/template`,
+          {
+            method: 'POST',
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+            body: formData,
+          },
+        );
+        if (!res.ok) {
+          const body = (await res.json().catch(() => null)) as { message?: string } | null;
+          throw new Error(body?.message || 'Gagal mengunggah berkas template.');
+        }
+        setTemplateModalOpen(false);
+        setTemplateFile(null);
+        setSuccessMessage('Berkas template acuan berhasil ditambahkan.');
+        await loadDetail(detail.modul.id_modul);
+      } catch (error: unknown) {
+        setErrorMessage(
+          error instanceof Error ? error.message : 'Gagal mengunggah template.',
+        );
+      } finally {
+        setUploadingTemplate(false);
+      }
+    };
+
+    const handleDeleteTemplate = async (tpl: TemplateItem) => {
+      if (!window.confirm(`Hapus berkas template "${tpl.nama}"?`)) return;
+      setErrorMessage('');
+      setSuccessMessage('');
+      try {
+        await apiRequest(
+          `/modules/${detail.modul.id_modul}/template?file=${encodeURIComponent(tpl.file)}`,
+          { method: 'DELETE' },
+        );
+        setSuccessMessage(`Template "${tpl.nama}" berhasil dihapus.`);
+        await loadDetail(detail.modul.id_modul);
+      } catch (error: unknown) {
+        setErrorMessage(
+          error instanceof Error ? error.message : 'Gagal menghapus template.',
+        );
+      }
+    };
+
+    const handleSaveIndicator = async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (!editIndTarget || !editIndTarget.deskripsi_indikator.trim()) return;
+      setSavingInd(true);
+      setErrorMessage('');
+      setSuccessMessage('');
+      try {
+        await apiRequest(`/indicators/${editIndTarget.id_indikator}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            deskripsi_indikator: editIndTarget.deskripsi_indikator.trim(),
+          }),
+        });
+        setEditIndTarget(null);
+        setSuccessMessage('Butir indikator berhasil diperbarui.');
+        await loadDetail(detail.modul.id_modul);
+      } catch (error: unknown) {
+        setErrorMessage(
+          error instanceof Error ? error.message : 'Gagal memperbarui indikator.',
+        );
+      } finally {
+        setSavingInd(false);
+      }
+    };
+
     return (
       <div className="upl-container">
         {errorMessage && <p className="notice" role="alert">{errorMessage}</p>}
@@ -540,9 +669,26 @@ export default function EvidencePage() {
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-                <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#0f172a' }}>
-                  {detail.modul.nama_modul}
-                </h2>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: '#0f172a' }}>
+                    {detail.modul.nama_modul}
+                  </h2>
+                  {canEditModule && (
+                    <button
+                      type="button"
+                      className="btn o sm"
+                      style={{ padding: '4px 8px' }}
+                      title="Ubah nama modul"
+                      aria-label="Ubah nama modul"
+                      onClick={() => {
+                        setEditModName(detail.modul.nama_modul);
+                        setEditModModalOpen(true);
+                      }}
+                    >
+                      <Pencil size={13} />
+                    </button>
+                  )}
+                </div>
                 <span
                   style={{
                     borderRadius: 9999,
@@ -650,37 +796,51 @@ export default function EvidencePage() {
                       gap: 12,
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <Paperclip size={18} color="#006a55" />
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                          <span
-                            style={{
-                              background: tplList.length > 0 ? '#dcfce7' : '#f1f5f9',
-                              color: tplList.length > 0 ? '#166534' : '#475569',
-                              fontSize: 11,
-                              fontWeight: 700,
-                              padding: '2px 8px',
-                              borderRadius: 6,
-                              border: `1px solid ${tplList.length > 0 ? '#bbf7d0' : '#cbd5e1'}`,
-                            }}
-                          >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <Paperclip size={18} color="#006a55" />
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <span
+                              style={{
+                                background: tplList.length > 0 ? '#dcfce7' : '#f1f5f9',
+                                color: tplList.length > 0 ? '#166534' : '#475569',
+                                fontSize: 11,
+                                fontWeight: 700,
+                                padding: '2px 8px',
+                                borderRadius: 6,
+                                border: `1px solid ${tplList.length > 0 ? '#bbf7d0' : '#cbd5e1'}`,
+                              }}
+                            >
+                              {tplList.length > 0
+                                ? `Template Tersedia (${tplList.length} Berkas)`
+                                : 'Belum Ada Template Acuan'}
+                            </span>
+                            <span style={{ fontSize: 13, fontWeight: 700, color: '#1e293b' }}>
+                              {tplList.length > 0
+                                ? 'Template Format Acuan dari SKI'
+                                : 'Format Bebas'}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 2 }}>
                             {tplList.length > 0
-                              ? `Template Tersedia (${tplList.length} Berkas)`
-                              : 'Belum Ada Template Acuan'}
-                          </span>
-                          <span style={{ fontSize: 13, fontWeight: 700, color: '#1e293b' }}>
-                            {tplList.length > 0
-                              ? 'Template Format Acuan dari SKI'
-                              : 'Format Bebas'}
-                          </span>
-                        </div>
-                        <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 2 }}>
-                          {tplList.length > 0
-                            ? 'Pratinjau atau unduh seluruh dokumen format acuan resmi dari Tim SKI:'
-                            : 'Tim SKI belum melampirkan berkas format acuan resmi.'}
+                              ? 'Pratinjau atau unduh seluruh dokumen format acuan resmi dari Tim SKI:'
+                              : 'Tim SKI belum melampirkan berkas format acuan resmi.'}
+                          </div>
                         </div>
                       </div>
+                      {canEditModule && (
+                        <button
+                          type="button"
+                          className="btn o sm"
+                          onClick={() => {
+                            setTemplateFile(null);
+                            setTemplateModalOpen(true);
+                          }}
+                        >
+                          <Plus size={13} /> Tambah / Ganti Template
+                        </button>
+                      )}
                     </div>
 
                     {tplList.length > 0 && (
@@ -725,6 +885,18 @@ export default function EvidencePage() {
                               >
                                 <Download size={13} /> Unduh
                               </button>
+                              {canEditModule && (
+                                <button
+                                  type="button"
+                                  className="btn d-o sm"
+                                  style={{ padding: '4px 8px' }}
+                                  title="Hapus template"
+                                  aria-label={`Hapus template ${tpl.nama}`}
+                                  onClick={() => void handleDeleteTemplate(tpl)}
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              )}
                             </div>
                           </div>
                         ))}
@@ -963,20 +1135,58 @@ export default function EvidencePage() {
                           boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
                         }}
                       >
-                        <div>
-                          <div style={{ fontSize: 18, fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
-                            1.{idx + 1}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                          <div>
+                            <div style={{ fontSize: 18, fontWeight: 800, color: '#0f172a', lineHeight: 1.2 }}>
+                              1.{idx + 1}
+                            </div>
+                            <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                              File {idx + 1}
+                              {ind.is_mandatory && (
+                                <span style={{ color: '#ef4444', fontWeight: 700 }}> • Wajib</span>
+                              )}
+                            </div>
                           </div>
-                          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
-                            File {idx + 1}
-                            {ind.is_mandatory && (
-                              <span style={{ color: '#ef4444', fontWeight: 700 }}> • Wajib</span>
-                            )}
-                          </div>
+                          <button
+                            type="button"
+                            className="btn o sm"
+                            style={{ padding: '4px 6px', borderRadius: 8 }}
+                            title="Lihat detail lengkap indikator, deskripsi & komentar"
+                            aria-label={`Detail indikator 1.${idx + 1}`}
+                            onClick={() =>
+                              setIndDetailTarget({
+                                nomor: `1.${idx + 1}`,
+                                fileLabel: `File ${idx + 1}`,
+                                ind,
+                                ev,
+                              })
+                            }
+                          >
+                            <MoreVertical size={15} />
+                          </button>
                         </div>
 
-                        <div style={{ fontSize: 12.5, fontWeight: 600, color: '#334155', lineHeight: 1.4 }}>
-                          {ind.deskripsi_indikator}
+                        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+                          <div style={{ fontSize: 12.5, fontWeight: 600, color: '#334155', lineHeight: 1.4, flex: 1 }}>
+                            {ind.deskripsi_indikator}
+                          </div>
+                          {canEditModule && (
+                            <button
+                              type="button"
+                              className="btn o sm"
+                              style={{ padding: '3px 7px', flexShrink: 0 }}
+                              title="Ubah indikator"
+                              aria-label="Ubah indikator"
+                              onClick={() =>
+                                setEditIndTarget({
+                                  id_indikator: ind.id_indikator,
+                                  deskripsi_indikator: ind.deskripsi_indikator,
+                                })
+                              }
+                            >
+                              <Pencil size={12} />
+                            </button>
+                          )}
                         </div>
 
                         {!ev ? (
@@ -1453,6 +1663,309 @@ export default function EvidencePage() {
             downloadEndpoint={`/evidence/modules/${detail.modul.id_modul}/template/download?file=${encodeURIComponent(templatePreviewTarget.file)}`}
             onClose={() => setTemplatePreviewTarget(null)}
           />
+        )}
+
+        {editModModalOpen && (
+          <div className="modal-backdrop" role="dialog" aria-modal="true">
+            <div className="modal-card" style={{ maxWidth: 480 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>
+                  Ubah Nama Modul Pengawasan
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setEditModModalOpen(false)}
+                  style={{ border: 0, background: 'none', cursor: 'pointer', color: '#64748b' }}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <form className="page-stack" style={{ gap: 12 }} onSubmit={handleSaveModuleName}>
+                <div className="field">
+                  <label htmlFor="inline-mod-name">Nama Modul</label>
+                  <input
+                    id="inline-mod-name"
+                    required
+                    maxLength={150}
+                    value={editModName}
+                    onChange={(e) => setEditModName(e.target.value)}
+                  />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                  <button type="button" className="btn o" onClick={() => setEditModModalOpen(false)}>
+                    Batal
+                  </button>
+                  <button type="submit" className="btn" disabled={savingMod}>
+                    {savingMod ? 'Menyimpan...' : 'Simpan Nama'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {templateModalOpen && (
+          <div className="modal-backdrop" role="dialog" aria-modal="true">
+            <div className="modal-card" style={{ maxWidth: 480 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>
+                  Tambah / Ganti Template Acuan
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setTemplateModalOpen(false)}
+                  style={{ border: 0, background: 'none', cursor: 'pointer', color: '#64748b' }}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <form className="page-stack" style={{ gap: 12 }} onSubmit={handleUploadTemplate}>
+                <div className="field">
+                  <label htmlFor="inline-tpl-file">Pilih Berkas Template (PDF / Excel / Word)</label>
+                  <input
+                    id="inline-tpl-file"
+                    type="file"
+                    required
+                    accept=".pdf,.xls,.xlsx,.doc,.docx"
+                    onChange={(e) => setTemplateFile(e.target.files?.[0] ?? null)}
+                  />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                  <button type="button" className="btn o" onClick={() => setTemplateModalOpen(false)}>
+                    Batal
+                  </button>
+                  <button type="submit" className="btn" disabled={uploadingTemplate || !templateFile}>
+                    {uploadingTemplate ? 'Mengunggah...' : 'Unggah Template'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {editIndTarget && (
+          <div className="modal-backdrop" role="dialog" aria-modal="true">
+            <div className="modal-card" style={{ maxWidth: 520 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>
+                  Ubah Butir Indikator
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setEditIndTarget(null)}
+                  style={{ border: 0, background: 'none', cursor: 'pointer', color: '#64748b' }}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <form className="page-stack" style={{ gap: 12 }} onSubmit={handleSaveIndicator}>
+                <div className="field">
+                  <label htmlFor="inline-ind-desc">Deskripsi Indikator</label>
+                  <textarea
+                    id="inline-ind-desc"
+                    rows={3}
+                    required
+                    value={editIndTarget.deskripsi_indikator}
+                    onChange={(e) =>
+                      setEditIndTarget((prev) =>
+                        prev ? { ...prev, deskripsi_indikator: e.target.value } : prev,
+                      )
+                    }
+                  />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                  <button type="button" className="btn o" onClick={() => setEditIndTarget(null)}>
+                    Batal
+                  </button>
+                  <button type="submit" className="btn" disabled={savingInd}>
+                    {savingInd ? 'Menyimpan...' : 'Simpan Indikator'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {indDetailTarget && (
+          <div className="modal-backdrop" role="dialog" aria-modal="true">
+            <div className="modal-card" style={{ maxWidth: 600 }}>
+              {(() => {
+                const { nomor, fileLabel, ind, ev } = indDetailTarget;
+                const badge = getStatusBadge(ev);
+                const note = classifyReviewNote(ev?.catatan_temuan);
+                const isPim = note?.source === 'pimpinan';
+                return (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#0f172a' }}>
+                            Indikator {nomor}
+                          </h3>
+                          <span className="tag">{fileLabel}</span>
+                          {ind.is_mandatory && (
+                            <span className="tag" style={{ background: '#fee2e2', color: '#991b1b', borderColor: '#fecaca' }}>
+                              Wajib
+                            </span>
+                          )}
+                          <span
+                            style={{
+                              background: badge.bg,
+                              color: badge.color,
+                              border: `1px solid ${badge.border}`,
+                              borderRadius: 99,
+                              padding: '2px 10px',
+                              fontSize: 11.5,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {badge.label}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
+                          {detail.modul.nama_modul}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIndDetailTarget(null)}
+                        style={{ border: 0, background: 'none', cursor: 'pointer', color: '#64748b' }}
+                        aria-label="Tutup detail indikator"
+                      >
+                        <X size={18} />
+                      </button>
+                    </div>
+
+                    <div className="page-stack" style={{ gap: 12 }}>
+                      <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, padding: '12px 14px' }}>
+                        <div style={{ fontSize: 11.5, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>
+                          Deskripsi Lengkap Indikator
+                        </div>
+                        <div style={{ fontSize: 13.5, color: '#0f172a', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+                          {ind.deskripsi_indikator}
+                        </div>
+                        {ind.guide_notes && (
+                          <div style={{ fontSize: 12, color: '#475569', marginTop: 8, paddingTop: 8, borderTop: '1px dashed #cbd5e1' }}>
+                            <strong>Panduan Pengisian:</strong> {ind.guide_notes}
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 12, padding: '12px 14px' }}>
+                        <div style={{ fontSize: 11.5, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: 6 }}>
+                          Berkas Eviden Terunggah
+                        </div>
+                        {!ev ? (
+                          <div style={{ fontSize: 12.5, color: '#94a3b8' }}>
+                            Belum ada berkas atau tautan yang diunggah untuk indikator ini.
+                          </div>
+                        ) : (
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                            <div style={{ minWidth: 0, flex: '1 1 14rem' }}>
+                              <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', wordBreak: 'break-word' }}>
+                                {ev.nama_file}
+                              </div>
+                              <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                                Versi {ev.versi} •{' '}
+                                {/^https?:\/\//i.test(ev.path_file)
+                                  ? `Tautan ${ev.format_file.toUpperCase()}`
+                                  : `${Number(ev.ukuran_file_mb).toFixed(2)} MB`}{' '}
+                                • Diunggah {formatDateIndo(ev.waktu_unggah)}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn o sm"
+                              onClick={() => {
+                                setIndDetailTarget(null);
+                                setPreviewTarget(ev);
+                              }}
+                            >
+                              <Eye size={13} /> Pratinjau Berkas
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      <div
+                        style={{
+                          background: note ? (isPim ? '#fffbeb' : '#fff1f2') : '#f8fafc',
+                          border: `1px solid ${note ? (isPim ? '#fde68a' : '#fecdd3') : '#e2e8f0'}`,
+                          borderLeft: note ? `4px solid ${isPim ? '#f59e0b' : '#f43f5e'}` : '1px solid #e2e8f0',
+                          borderRadius: 12,
+                          padding: '12px 14px',
+                        }}
+                      >
+                        <div style={{ fontSize: 11.5, fontWeight: 700, color: note ? (isPim ? '#92400e' : '#9f1239') : '#64748b', textTransform: 'uppercase', marginBottom: 4 }}>
+                          {note ? (isPim ? 'Komentar / Disposisi Pimpinan' : 'Komentar Revisi / Catatan SKI') : 'Komentar Revisi / Catatan Evaluasi'}
+                        </div>
+                        {note ? (
+                          <>
+                            <div style={{ fontSize: 13, color: '#0f172a', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+                              {note.text}
+                            </div>
+                            {ev?.nama_reviewer && (
+                              <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 6 }}>
+                                Penelaah: <strong>{ev.nama_reviewer}</strong>
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <div style={{ fontSize: 12.5, color: '#64748b' }}>
+                            Belum ada komentar revisi atau catatan evaluasi pada indikator ini.
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+                        {perms?.can_create &&
+                          (!isLocked || ev?.status_eviden === 'r') &&
+                          (!ev || !['a', 'p', 'f', 's'].includes(ev.status_eviden)) && (
+                            <button
+                              type="button"
+                              className="btn o sm"
+                              onClick={() => {
+                                setIndDetailTarget(null);
+                                setUploadTarget({
+                                  idJadwal: detail.schedule.id_jadwal,
+                                  idIndikator: ind.id_indikator,
+                                  namaModul: detail.modul.nama_modul,
+                                  deskripsiIndikator: ind.deskripsi_indikator,
+                                  inputType: ind.input_type || 'file',
+                                  catatanTemuan: ev?.catatan_temuan,
+                                  existingEvidence: ev ?? null,
+                                  isChangeMode: Boolean(ev),
+                                });
+                              }}
+                            >
+                              <Upload size={13} /> {ev ? 'Ubah / Upload Folder & Link GDrive' : 'Upload Folder / File / Link GDrive'}
+                            </button>
+                          )}
+                        {canEditModule && (
+                          <button
+                            type="button"
+                            className="btn o sm"
+                            onClick={() => {
+                              setIndDetailTarget(null);
+                              setEditIndTarget({
+                                id_indikator: ind.id_indikator,
+                                deskripsi_indikator: ind.deskripsi_indikator,
+                              });
+                            }}
+                          >
+                            <Pencil size={13} /> Edit Indikator
+                          </button>
+                        )}
+                        <button type="button" className="btn sm" onClick={() => setIndDetailTarget(null)}>
+                          Tutup
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+          </div>
         )}
       </div>
     );

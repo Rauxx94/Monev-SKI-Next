@@ -7,7 +7,7 @@ import type { ReviewQueueItem } from '@/types/review';
 
 interface ReviewEvalModalProps {
   item: ReviewQueueItem;
-  canApproveFinal: boolean;
+  canApproveFinal?: boolean;
   onPreview: () => void;
   onClose: () => void;
   onSuccess: (message: string) => void;
@@ -15,12 +15,17 @@ interface ReviewEvalModalProps {
 
 export default function ReviewEvalModal({
   item,
-  canApproveFinal,
   onPreview,
   onClose,
   onSuccess,
 }: ReviewEvalModalProps) {
-  const [decision, setDecision] = useState<'ok' | 'revisi' | 'final'>('ok');
+  const [decision, setDecision] = useState<'ok' | 'revisi' | 'pending'>(
+    item.status_eviden === 't'
+      ? 'pending'
+      : item.status_eviden === 'r'
+        ? 'revisi'
+        : 'ok',
+  );
   const [catatan, setCatatan] = useState(item.catatan_temuan ?? '');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -103,13 +108,40 @@ export default function ReviewEvalModal({
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 12, color: '#475569' }}>
-              Berkas: <strong>{item.nama_file}</strong> (v{item.versi})
+              Berkas: <strong>{item.nama_file}</strong> (v{item.versi}) · Putaran ke-
+              <strong>{(item.review_count ?? 0) + 1}</strong> dari{' '}
+              <strong>{item.target_review ?? 1}</strong>
             </span>
             <button type="button" className="btn o sm" onClick={onPreview}>
               <Eye size={13} /> Lihat Berkas Full-Page
             </button>
           </div>
         </div>
+
+        {(item.review_history?.length ?? 0) > 0 && (
+          <div
+            style={{
+              background: '#fffbeb',
+              border: '1px solid #fde68a',
+              borderRadius: 10,
+              padding: '8px 12px',
+              marginBottom: 12,
+              fontSize: 12,
+            }}
+          >
+            <div style={{ fontWeight: 700, color: '#92400e', marginBottom: 4 }}>
+              Riwayat Putaran Review ({item.review_history?.length}x)
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {item.review_history?.map((h, idx) => (
+                <div key={`${h.review_ke}-${idx}`} style={{ color: '#475569' }}>
+                  <strong>Review {h.review_ke}</strong> ({h.status_kesesuaian}) —{' '}
+                  {h.catatan_temuan || 'Tanpa catatan'}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {errorMessage && (
           <p className="notice" role="alert" style={{ marginBottom: 12 }}>
@@ -137,19 +169,17 @@ export default function ReviewEvalModal({
                   checked={decision === 'revisi'}
                   onChange={() => setDecision('revisi')}
                 />
-                Perlu Revisi — Kembalikan ke PIC untuk Tindak Lanjut
+                Belum Sesuai — Kembalikan ke PIC untuk Revisi
               </label>
-              {canApproveFinal && (
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: '#15803d' }}>
-                  <input
-                    type="radio"
-                    name="revDecision"
-                    checked={decision === 'final'}
-                    onChange={() => setDecision('final')}
-                  />
-                  Sesuai &amp; Selesai (Finalisasi Langsung)
-                </label>
-              )}
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: '#92400e' }}>
+                <input
+                  type="radio"
+                  name="revDecision"
+                  checked={decision === 'pending'}
+                  onChange={() => setDecision('pending')}
+                />
+                Pending — Tunda ke Jadwal Review Berikutnya
+              </label>
             </div>
           </div>
 

@@ -13,6 +13,7 @@ import type { ReviewQueueItem, ReviewQueueResponse } from '@/types/review';
 
 type ReviewTab =
   | 'pending'
+  | 'deferred'
   | 'waiting_pim'
   | 'pim_approved'
   | 'selesai'
@@ -21,6 +22,7 @@ type ReviewTab =
 
 const TAB_LABELS: Record<ReviewTab, string> = {
   pending: 'Antrean Review',
+  deferred: 'Pending',
   waiting_pim: 'Menunggu Pimpinan',
   pim_approved: 'Disetujui Pimpinan',
   selesai: 'Selesai',
@@ -58,6 +60,9 @@ function getReviewStatusMeta(statusEviden: string): {
   }
   if (statusEviden === 'r') {
     return { label: 'Perlu Revisi PIC', bg: '#ffe4e6', color: '#9f1239' };
+  }
+  if (statusEviden === 't') {
+    return { label: 'Pending (Review Berikutnya)', bg: '#fef3c7', color: '#92400e' };
   }
   return { label: 'Menunggu Review SKI', bg: '#dbeafe', color: '#1e40af' };
 }
@@ -145,12 +150,14 @@ export default function ReviewsPage() {
 
   const counts = useMemo(() => {
     const pending = data.items.filter((e) => e.status_eviden === 'u');
+    const deferred = data.items.filter((e) => e.status_eviden === 't');
     const waitingPim = data.items.filter((e) => e.status_eviden === 'a');
     const pimApproved = data.items.filter((e) => e.status_eviden === 'p');
     const selesai = data.items.filter((e) => e.status_eviden === 'f');
     const revisi = data.items.filter((e) => e.status_eviden === 'r');
     return {
       pending,
+      deferred,
       waitingPim,
       pimApproved,
       selesai,
@@ -162,6 +169,7 @@ export default function ReviewsPage() {
   const filteredList = useMemo(() => {
     let base = counts.all;
     if (activeTab === 'pending') base = counts.pending;
+    else if (activeTab === 'deferred') base = counts.deferred;
     else if (activeTab === 'waiting_pim') base = counts.waitingPim;
     else if (activeTab === 'pim_approved') base = counts.pimApproved;
     else if (activeTab === 'selesai') base = counts.selesai;
@@ -203,7 +211,7 @@ export default function ReviewsPage() {
       data.items.filter(
         (e) =>
           selectedIds.has(e.id_eviden) &&
-          ['u', 'o', 'r'].includes(e.status_eviden),
+          ['u', 'o', 'r', 't'].includes(e.status_eviden),
       ),
     [data.items, selectedIds],
   );
@@ -312,6 +320,7 @@ export default function ReviewsPage() {
           {(
             [
               ['pending', counts.pending.length],
+              ['deferred', counts.deferred.length],
               ['waiting_pim', counts.waitingPim.length],
               ['pim_approved', counts.pimApproved.length],
               ['selesai', counts.selesai.length],
@@ -524,7 +533,8 @@ export default function ReviewsPage() {
                       {m.nama_modul}
                     </h3>
                     <div style={{ fontSize: 12, color: '#64748b' }}>
-                      Tenggat Unggah: <b>{formatDateIndo(m.tenggat_unggah)}</b>
+                      Tenggat Unggah: <b>{formatDateIndo(m.tenggat_unggah)}</b> · Putaran Review:{' '}
+                      <b>{m.review_ke ?? 1} / {m.jumlah_review ?? 1}</b>
                     </div>
                   </div>
 
@@ -590,9 +600,24 @@ export default function ReviewsPage() {
                               <div style={{ fontSize: 13, fontWeight: 600, color: '#0f172a' }}>
                                 {item.deskripsi_indikator}
                               </div>
-                              <span className="tag" style={{ fontSize: 10, marginTop: 4 }}>
-                                {item.nama_unit}
-                              </span>
+                              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+                                <span className="tag" style={{ fontSize: 10 }}>
+                                  {item.nama_unit}
+                                </span>
+                                <span
+                                  className="tag"
+                                  style={{
+                                    fontSize: 10,
+                                    background: '#eff6ff',
+                                    color: '#1d4ed8',
+                                    borderColor: '#bfdbfe',
+                                  }}
+                                >
+                                  {(item.review_count ?? 0) > 0
+                                    ? `Review ke-${item.review_ke ?? item.review_count}/${item.target_review ?? 1}`
+                                    : `Belum Direview (0/${item.target_review ?? 1})`}
+                                </span>
+                              </div>
                             </td>
                             <td>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

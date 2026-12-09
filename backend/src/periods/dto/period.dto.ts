@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   IsIn,
   IsInt,
+  IsOptional,
   IsString,
   Max,
   MaxLength,
@@ -32,6 +33,20 @@ export class CreatePeriodDto {
   @Min(2000)
   @Max(9999)
   tahun!: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(24)
+  jumlah_review?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(24)
+  review_ke?: number;
 }
 
 export class UpdatePeriodDto extends CreatePeriodDto {}

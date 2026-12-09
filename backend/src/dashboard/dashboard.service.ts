@@ -213,6 +213,7 @@ export class DashboardService {
     if (user.id_role === 'role-itj') {
       return {
         pending_review_count: 0,
+        pending_deferred_count: 0,
         pending_approval_count: 0,
         pending_revision_count: 0,
         unuploaded_count: 0,
@@ -265,9 +266,14 @@ export class DashboardService {
     const latestEvidens = Array.from(latestByPair.values());
     const evByPair = latestByPair;
 
-    const pendingReviewCount = latestEvidens.filter(
-      (ev) => ev.status_eviden === 'u' || ev.status_eviden === 'p',
+    const pendingDeferredCount = latestEvidens.filter(
+      (ev) => ev.status_eviden === 't',
     ).length;
+
+    const pendingReviewCount =
+      latestEvidens.filter(
+        (ev) => ev.status_eviden === 'u' || ev.status_eviden === 'p',
+      ).length + pendingDeferredCount;
 
     const pendingKetuaCount = latestEvidens.filter(
       (ev) => ev.status_eviden === 'o',
@@ -355,6 +361,7 @@ export class DashboardService {
 
     return {
       pending_review_count: pendingReviewCount,
+      pending_deferred_count: pendingDeferredCount,
       pending_approval_count: pendingApprovalCount,
       pending_revision_count: pendingRevisionCount,
       unuploaded_count: unuploadedCount,

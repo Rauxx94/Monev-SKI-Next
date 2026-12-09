@@ -56,6 +56,7 @@ const permissionMatrix: Partial<
   'role-ket': {
     dash: viewOnly,
     mod: { ...createEditDelete, can_download: true },
+    upl: { ...createEditDelete, can_download: true },
     jdw: createEditDelete,
     mon: { ...viewOnly, can_download: true },
     rev: { ...viewOnly, can_edit: true, can_download: true, can_approve: true },

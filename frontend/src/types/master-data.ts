@@ -8,6 +8,8 @@ export interface PeriodRecord {
   nama_periode: string;
   siklus: 'Bulanan' | 'Triwulan' | 'Semester' | 'Tahunan';
   tahun: number;
+  jumlah_review?: number;
+  review_ke?: number;
 }
 
 export interface IndicatorRecord {

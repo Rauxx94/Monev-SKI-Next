@@ -33,6 +33,12 @@ export class PeriodsController {
     return this.periodsService.update(id, dto);
   }
 
+  @Patch(':id/advance-review')
+  @RequirePermission('jdw', 'can_edit')
+  advanceReview(@Param('id') id: string) {
+    return this.periodsService.advanceReview(id);
+  }
+
   @Delete(':id')
   @RequirePermission('jdw', 'can_delete')
   remove(@Param('id') id: string) {

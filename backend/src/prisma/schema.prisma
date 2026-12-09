@@ -83,6 +83,8 @@ model periodes {
   nama_periode  String          @db.VarChar(100)
   siklus        String          @db.VarChar(30)
   tahun         Int
+  jumlah_review Int             @default(1)
+  review_ke     Int             @default(1)
   jadwal_moduls jadwal_moduls[]
 }
 
@@ -111,6 +113,7 @@ model reviews {
   id_user_reviewer  String    @db.VarChar(36)
   status_kesesuaian String    @db.VarChar(20)
   catatan_temuan    String?
+  review_ke         Int       @default(1)
   waktu_review      DateTime? @default(now()) @db.Timestamp(6)
   evidens           evidens   @relation(fields: [id_eviden], references: [id_eviden], onDelete: Cascade, onUpdate: NoAction, map: "fk_reviews_eviden")
   users             users     @relation(fields: [id_user_reviewer], references: [id_user], onDelete: NoAction, onUpdate: NoAction, map: "fk_reviews_reviewer")

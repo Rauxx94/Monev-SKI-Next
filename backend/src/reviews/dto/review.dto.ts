@@ -10,7 +10,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-export const REVIEW_DECISIONS = ['ok', 'revisi', 'final'] as const;
+export const REVIEW_DECISIONS = ['ok', 'revisi', 'pending', 'final'] as const;
 export type ReviewDecision = (typeof REVIEW_DECISIONS)[number];
 
 export class ReviewItemDto {

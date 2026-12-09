@@ -7,6 +7,8 @@ export interface ReviewModuleSummary {
   tenggat_unggah: string | null;
   is_locked: boolean;
   nama_periode: string | null;
+  jumlah_review?: number;
+  review_ke?: number;
 }
 
 export interface ReviewQueueItem {
@@ -34,6 +36,16 @@ export interface ReviewQueueItem {
   status_kesesuaian: string | null;
   nama_reviewer: string | null;
   waktu_review: string | null;
+  review_count?: number;
+  review_ke?: number;
+  target_review?: number;
+  review_history?: Array<{
+    review_ke: number;
+    status_kesesuaian: string;
+    catatan_temuan: string | null;
+    waktu_review: string | null;
+    nama_reviewer: string;
+  }>;
 }
 
 export interface ReviewQueueResponse {

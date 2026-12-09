@@ -20,7 +20,9 @@ export default function PeriodsPage() {
   const [name, setName] = useState('');
   const [cycle, setCycle] = useState<PeriodRecord['siklus']>('Tahunan');
   const [year, setYear] = useState(new Date().getFullYear());
+  const [jumlahReviewInput, setJumlahReviewInput] = useState('1');
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -64,7 +66,31 @@ export default function PeriodsPage() {
     setName('');
     setCycle('Tahunan');
     setYear(new Date().getFullYear());
+    setJumlahReviewInput('1');
     setEditingId(null);
+    setModalOpen(false);
+  };
+
+  const openCreateModal = () => {
+    setName('');
+    setCycle('Tahunan');
+    setYear(new Date().getFullYear());
+    setJumlahReviewInput('1');
+    setEditingId(null);
+    setErrorMessage('');
+    setSuccessMessage('');
+    setModalOpen(true);
+  };
+
+  const openEditModal = (period: PeriodRecord) => {
+    setName(period.nama_periode);
+    setCycle(period.siklus);
+    setYear(period.tahun);
+    setJumlahReviewInput(String(period.jumlah_review ?? 1));
+    setEditingId(period.id_periode);
+    setErrorMessage('');
+    setSuccessMessage('');
+    setModalOpen(true);
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -73,6 +99,7 @@ export default function PeriodsPage() {
     setErrorMessage('');
     setSuccessMessage('');
     try {
+      const parsedTarget = Math.min(24, Math.max(1, Number(jumlahReviewInput) || 1));
       const path = editingId ? `/periods/${editingId}` : '/periods';
       await apiRequest<PeriodRecord>(path, {
         method: editingId ? 'PATCH' : 'POST',
@@ -80,6 +107,7 @@ export default function PeriodsPage() {
           nama_periode: name.trim(),
           siklus: cycle,
           tahun: year,
+          jumlah_review: parsedTarget,
         }),
       });
       const message = editingId
@@ -127,69 +155,18 @@ export default function PeriodsPage() {
       {errorMessage && <p className="notice" role="alert">{errorMessage}</p>}
       {successMessage && <p className="tag ok" role="status">{successMessage}</p>}
 
-      {(permissions?.can_create || permissions?.can_edit) && (
-        <section className="card">
-          <h2 className="mb-4 text-base font-bold text-slate-800">
-            {editingId ? 'Ubah Periode' : 'Tambah Periode'}
-          </h2>
-          <form className="form-grid" onSubmit={submit}>
-            <div className="field">
-              <label htmlFor="period-name">Nama periode</label>
-              <input
-                id="period-name"
-                maxLength={100}
-                required
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Contoh: Pengawasan Tahunan"
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="period-cycle">Siklus</label>
-              <select
-                id="period-cycle"
-                value={cycle}
-                onChange={(event) => setCycle(event.target.value as PeriodRecord['siklus'])}
-              >
-                {CYCLES.map((item) => <option key={item}>{item}</option>)}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="period-year">Tahun</label>
-              <input
-                id="period-year"
-                max="9999"
-                min="2000"
-                required
-                type="number"
-                value={year}
-                onChange={(event) => setYear(Number(event.target.value))}
-              />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                className="btn"
-                disabled={saving || (editingId ? !permissions?.can_edit : !permissions?.can_create)}
-                type="submit"
-              >
-                {editingId ? <Pencil size={15} /> : <Plus size={16} />}
-                {saving ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Tambah Periode'}
-              </button>
-              {editingId && (
-                <button className="btn o" onClick={resetForm} type="button">
-                  <X size={15} />
-                  Batal
-                </button>
-              )}
-            </div>
-          </form>
-        </section>
-      )}
-
       <section className="card">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-base font-bold text-slate-800">Daftar Periode</h2>
-          <span className="tag">{periods.length} periode</span>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <h2 className="text-base font-bold text-slate-800">Daftar Periode</h2>
+            <span className="tag">{periods.length} periode</span>
+          </div>
+          {permissions?.can_create && (
+            <button className="btn" onClick={openCreateModal} type="button">
+              <Plus size={16} />
+              Tambah Periode
+            </button>
+          )}
         </div>
         {loading ? (
           <p className="empty-state">Memuat periode...</p>
@@ -203,6 +180,7 @@ export default function PeriodsPage() {
                   <th>Nama Periode</th>
                   <th>Siklus</th>
                   <th>Tahun</th>
+                  <th>Target Review</th>
                   {(permissions?.can_edit || permissions?.can_delete) && <th>Tindakan</th>}
                 </tr>
               </thead>
@@ -212,19 +190,18 @@ export default function PeriodsPage() {
                     <td className="font-semibold text-slate-700">{period.nama_periode}</td>
                     <td><span className="tag">{period.siklus}</span></td>
                     <td>{period.tahun}</td>
+                    <td>
+                      <span className="tag">
+                        {period.jumlah_review ?? 1}x Review
+                      </span>
+                    </td>
                     {(permissions?.can_edit || permissions?.can_delete) && (
                       <td>
                         <div className="flex gap-2">
                           {permissions.can_edit && (
                             <button
                               className="btn warn-o min-h-8 px-2 py-1 text-xs"
-                              onClick={() => {
-                                setName(period.nama_periode);
-                                setCycle(period.siklus);
-                                setYear(period.tahun);
-                                setEditingId(period.id_periode);
-                                setSuccessMessage('');
-                              }}
+                              onClick={() => openEditModal(period)}
                               type="button"
                             >
                               <Pencil size={14} /> Ubah
@@ -249,6 +226,115 @@ export default function PeriodsPage() {
           </div>
         )}
       </section>
+
+      {modalOpen && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true">
+          <div className="modal-card" style={{ maxWidth: 540 }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 14,
+              }}
+            >
+              <div>
+                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>
+                  {editingId ? 'Ubah Periode Pengawasan' : 'Tambah Periode Pengawasan'}
+                </h2>
+                <p style={{ margin: '2px 0 0', fontSize: 12, color: '#64748b' }}>
+                  Atur nama, siklus, tahun, dan target jumlah putaran review.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={resetForm}
+                style={{ border: 0, background: 'none', cursor: 'pointer', color: '#64748b' }}
+                aria-label="Tutup modal"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form className="page-stack" style={{ gap: 12 }} onSubmit={submit}>
+              <div className="field">
+                <label htmlFor="period-name">Nama periode</label>
+                <input
+                  id="period-name"
+                  maxLength={100}
+                  required
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="Contoh: Triwulan I 2027"
+                />
+              </div>
+
+              <div className="form-grid" style={{ gap: 12 }}>
+                <div className="field">
+                  <label htmlFor="period-cycle">Siklus</label>
+                  <select
+                    id="period-cycle"
+                    value={cycle}
+                    onChange={(event) => setCycle(event.target.value as PeriodRecord['siklus'])}
+                  >
+                    {CYCLES.map((item) => <option key={item}>{item}</option>)}
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="period-year">Tahun</label>
+                  <input
+                    id="period-year"
+                    max="9999"
+                    min="2000"
+                    required
+                    type="number"
+                    value={year}
+                    onChange={(event) => setYear(Number(event.target.value))}
+                  />
+                </div>
+              </div>
+
+              <div className="field">
+                <label htmlFor="period-jumlah-review">Target Jumlah Review (per Periode)</label>
+                <input
+                  id="period-jumlah-review"
+                  max="24"
+                  min="1"
+                  required
+                  type="number"
+                  value={jumlahReviewInput}
+                  onChange={(event) => setJumlahReviewInput(event.target.value)}
+                  onBlur={() => {
+                    const val = Math.min(24, Math.max(1, Number(jumlahReviewInput) || 1));
+                    setJumlahReviewInput(String(val));
+                  }}
+                />
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  gap: 8,
+                  marginTop: 6,
+                }}
+              >
+                <button className="btn o" onClick={resetForm} type="button">
+                  Batal
+                </button>
+                <button
+                  className="btn"
+                  disabled={saving || (editingId ? !permissions?.can_edit : !permissions?.can_create)}
+                  type="submit"
+                >
+                  {editingId ? <Pencil size={15} /> : <Plus size={16} />}
+                  {saving ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Tambah Periode'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

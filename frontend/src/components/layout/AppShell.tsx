@@ -97,6 +97,7 @@ interface UpcomingDeadlineItem {
 
 interface NotificationsSummary {
   pending_review_count: number;
+  pending_deferred_count?: number;
   pending_approval_count: number;
   pending_revision_count: number;
   unuploaded_count: number;
@@ -568,6 +569,9 @@ export default function AppShell({ children }: AppShellProps) {
                                     </div>
                                     <div className="hd-notif-item-sub">
                                       Menunggu review &amp; cross-check indikator
+                                      {(notifications?.pending_deferred_count ?? 0) > 0
+                                        ? ` (${notifications?.pending_deferred_count} pending)`
+                                        : ''}
                                     </div>
                                   </div>
                                   <span className="hd-notif-pill">

@@ -33,7 +33,15 @@ export class ReviewsService {
           units: { select: { nama_unit: true } },
           jadwal_moduls: {
             include: {
-              periodes: { select: { nama_periode: true, siklus: true, tahun: true } },
+              periodes: {
+                select: {
+                  nama_periode: true,
+                  siklus: true,
+                  tahun: true,
+                  jumlah_review: true,
+                  review_ke: true,
+                },
+              },
             },
             orderBy: { tenggat_unggah: 'desc' },
             take: 1,
@@ -65,7 +73,11 @@ export class ReviewsService {
           reviews: {
             include: { users: { select: { nama_lengkap: true } } },
             orderBy: { waktu_review: 'desc' },
-            take: 1,
+          },
+          jadwal_moduls: {
+            include: {
+              periodes: { select: { jumlah_review: true, review_ke: true } },
+            },
           },
         },
         orderBy: [{ versi: 'desc' }, { waktu_unggah: 'desc' }],
@@ -108,8 +120,29 @@ export class ReviewsService {
         status_kesesuaian: latestReview?.status_kesesuaian ?? null,
         nama_reviewer: latestReview?.users?.nama_lengkap ?? null,
         waktu_review: latestReview?.waktu_review?.toISOString() ?? null,
+        review_count: ev.reviews.length,
+        review_ke: latestReview?.review_ke ?? Math.max(1, ev.reviews.length),
+        target_review: ev.jadwal_moduls.periodes.jumlah_review ?? 1,
+        review_history: [...ev.reviews]
+          .sort((a, b) => a.review_ke - b.review_ke)
+          .map((r) => ({
+            review_ke: r.review_ke,
+            status_kesesuaian: r.status_kesesuaian,
+            catatan_temuan: r.catatan_temuan,
+            waktu_review: r.waktu_review?.toISOString() ?? null,
+            nama_reviewer: r.users?.nama_lengkap ?? '-',
+          })),
       };
     });
+
+    const maxReviewByModule = new Map<string, number>();
+    for (const item of items) {
+      const currentMax = maxReviewByModule.get(item.id_modul) ?? 1;
+      const itemRound = Math.max(1, item.review_count || item.review_ke || 1);
+      if (itemRound > currentMax) {
+        maxReviewByModule.set(item.id_modul, itemRound);
+      }
+    }
 
     return {
       moduls: moduls.map((m) => {
@@ -123,6 +156,8 @@ export class ReviewsService {
           tenggat_unggah: sch?.tenggat_unggah.toISOString() ?? null,
           is_locked: Boolean(sch?.is_locked),
           nama_periode: sch?.periodes?.nama_periode ?? null,
+          jumlah_review: sch?.periodes?.jumlah_review ?? 1,
+          review_ke: maxReviewByModule.get(m.id_modul) ?? 1,
         };
       }),
       units,
@@ -144,12 +179,25 @@ export class ReviewsService {
       where: { id_eviden: { in: ids } },
       select: {
         id_eviden: true,
+        status_eviden: true,
+        _count: { select: { reviews: true } },
         indikators: { select: { moduls: { select: { nama_modul: true } } } },
       },
     });
     if (existingEvidens.length !== new Set(ids).size) {
       throw new NotFoundException('Sebagian data eviden tidak ditemukan.');
     }
+
+    const evMap = new Map(existingEvidens.map((e) => [e.id_eviden, e]));
+    for (const rev of dto.reviews) {
+      const existing = evMap.get(rev.id_eviden);
+      if (rev.status === 'final' && existing?.status_eviden !== 'p') {
+        throw new BadRequestException(
+          'Berkas hanya dapat dinyatakan Selesai setelah disetujui Pimpinan. Gunakan status Pending untuk menunda ke review berikutnya.',
+        );
+      }
+    }
+
     const moduleNames = Array.from(
       new Set(
         existingEvidens
@@ -160,18 +208,25 @@ export class ReviewsService {
 
     await this.prisma.$transaction(async (tx) => {
       for (const rev of dto.reviews) {
+        const existing = evMap.get(rev.id_eviden);
         const statusEviden =
-          rev.status === 'final' ? 'f' : rev.status === 'revisi' ? 'r' : 'a';
+          rev.status === 'final'
+            ? 'f'
+            : rev.status === 'revisi'
+              ? 'r'
+              : rev.status === 'pending'
+                ? 't'
+                : 'a';
         const statusKesesuaian =
-          rev.status === 'revisi' ? 'tidak_sesuai' : 'sesuai';
+          rev.status === 'revisi'
+            ? 'tidak_sesuai'
+            : rev.status === 'pending'
+              ? 'pending'
+              : 'sesuai';
 
         await tx.evidens.update({
           where: { id_eviden: rev.id_eviden },
           data: { status_eviden: statusEviden },
-        });
-
-        await tx.reviews.deleteMany({
-          where: { id_eviden: rev.id_eviden },
         });
 
         await tx.reviews.create({
@@ -181,6 +236,7 @@ export class ReviewsService {
             id_user_reviewer: user.id_user,
             status_kesesuaian: statusKesesuaian,
             catatan_temuan: rev.catatan?.trim() || null,
+            review_ke: (existing?._count?.reviews ?? 0) + 1,
           },
         });
       }
