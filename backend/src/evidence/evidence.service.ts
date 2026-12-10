@@ -147,7 +147,6 @@ export class EvidenceService {
         },
         rekomendasi_approvals: {
           orderBy: { id_rekomendasi: 'desc' },
-          take: 1,
         },
       },
       orderBy: { nama_modul: 'asc' },
@@ -230,6 +229,14 @@ export class EvidenceService {
             nama_periode: activeSchedule.periodes.nama_periode,
             siklus: activeSchedule.periodes.siklus,
             tahun: activeSchedule.periodes.tahun,
+            target_tahap: activeSchedule.jadwal_tahapan
+              ? (activeSchedule.target_tahap ?? 1)
+              : Math.max(
+                  activeSchedule.target_tahap ?? 1,
+                  activeSchedule.periodes.jumlah_review ?? 1,
+                ),
+            tahap_aktif: activeSchedule.tahap_aktif ?? 1,
+            jadwal_tahapan: activeSchedule.jadwal_tahapan ?? null,
           }
           : null,
         schedules: modul.jadwal_moduls.map((j) => ({
@@ -244,7 +251,11 @@ export class EvidenceService {
         })),
         indikators: modul.indikators,
         evidens,
-        rekomendasi: modul.rekomendasi_approvals[0] ?? null,
+        rekomendasi: activeSchedule
+          ? (modul.rekomendasi_approvals.find(
+              (r) => r.id_jadwal === activeSchedule.id_jadwal,
+            ) ?? null)
+          : null,
       };
     });
   }
@@ -269,7 +280,6 @@ export class EvidenceService {
         },
         rekomendasi_approvals: {
           orderBy: { id_rekomendasi: 'desc' },
-          take: 1,
         },
       },
     });
@@ -291,21 +301,35 @@ export class EvidenceService {
       throw new NotFoundException('Jadwal pengawasan untuk modul ini belum tersedia.');
     }
 
-    const evidensRaw = await this.prisma.evidens.findMany({
-      where: {
-        id_jadwal: activeSchedule.id_jadwal,
-        indikators: { id_modul: modul.id_modul },
-      },
-      include: {
-        reviews: {
-          include: { users: { select: { nama_lengkap: true } } },
-          orderBy: { waktu_review: 'desc' },
-          take: 1,
+    const [evidensRaw, allScheduleEvidens] = await Promise.all([
+      this.prisma.evidens.findMany({
+        where: {
+          id_jadwal: activeSchedule.id_jadwal,
+          indikators: { id_modul: modul.id_modul },
         },
-        users: { select: { nama_lengkap: true } },
-      },
-      orderBy: [{ waktu_unggah: 'desc' }, { versi: 'desc' }],
-    });
+        include: {
+          reviews: {
+            include: { users: { select: { nama_lengkap: true } } },
+            orderBy: { waktu_review: 'desc' },
+            take: 1,
+          },
+          users: { select: { nama_lengkap: true } },
+        },
+        orderBy: [{ waktu_unggah: 'desc' }, { versi: 'desc' }],
+      }),
+      this.prisma.evidens.findMany({
+        where: {
+          indikators: { id_modul: modul.id_modul },
+          status_eviden: { not: 'n' },
+        },
+        select: {
+          id_jadwal: true,
+          id_indikator: true,
+          status_eviden: true,
+        },
+        orderBy: [{ waktu_unggah: 'desc' }, { versi: 'desc' }],
+      }),
+    ]);
 
     const versionsByIndicator: Record<
       string,
@@ -410,11 +434,62 @@ export class EvidenceService {
         nama_periode: activeSchedule.periodes.nama_periode,
         siklus: activeSchedule.periodes.siklus,
         tahun: activeSchedule.periodes.tahun,
+        target_tahap: activeSchedule.jadwal_tahapan
+          ? (activeSchedule.target_tahap ?? 1)
+          : Math.max(
+              activeSchedule.target_tahap ?? 1,
+              activeSchedule.periodes.jumlah_review ?? 1,
+            ),
+        tahap_aktif: activeSchedule.tahap_aktif ?? 1,
+        jadwal_tahapan: activeSchedule.jadwal_tahapan ?? null,
       },
+      schedules: modul.jadwal_moduls.map((j) => {
+        const latestPerInd = new Map<string, string>();
+        for (const row of allScheduleEvidens) {
+          if (row.id_jadwal !== j.id_jadwal) continue;
+          if (!latestPerInd.has(row.id_indikator)) {
+            latestPerInd.set(row.id_indikator, row.status_eviden ?? 'u');
+          }
+        }
+        const totalIndCount = modul.indikators.length;
+        let filledCount = 0;
+        let finalCount = 0;
+        for (const ind of modul.indikators) {
+          const st = latestPerInd.get(ind.id_indikator);
+          if (st && st !== 'n' && st !== 'r' && st !== 't') {
+            filledCount++;
+          }
+          if (st === 'f' || st === 's') {
+            finalCount++;
+          }
+        }
+        return {
+          id_jadwal: j.id_jadwal,
+          id_periode: j.id_periode,
+          tenggat_unggah: j.tenggat_unggah.toISOString(),
+          mulai_penilaian: j.mulai_penilaian.toISOString(),
+          is_locked: Boolean(j.is_locked),
+          nama_periode: j.periodes.nama_periode,
+          siklus: j.periodes.siklus,
+          tahun: j.periodes.tahun,
+          target_tahap: j.jadwal_tahapan
+            ? (j.target_tahap ?? 1)
+            : Math.max(j.target_tahap ?? 1, j.periodes.jumlah_review ?? 1),
+          tahap_aktif: j.tahap_aktif ?? 1,
+          filled_count: filledCount,
+          final_count: finalCount,
+          total_indikator: totalIndCount,
+          pct: totalIndCount > 0 ? Math.round((filledCount / totalIndCount) * 100) : 0,
+          is_completed: totalIndCount > 0 && finalCount === totalIndCount,
+        };
+      }),
       indikators: modul.indikators,
       evidens: latestEvidens,
       versions_by_indicator: versionsByIndicator,
-      rekomendasi: modul.rekomendasi_approvals[0] ?? null,
+      rekomendasi:
+        modul.rekomendasi_approvals.find(
+          (r) => r.id_jadwal === activeSchedule.id_jadwal,
+        ) ?? null,
       activity_logs: recentAudit.map((log) => ({
         id_log: log.id_log,
         nama_lengkap: log.users.nama_lengkap,

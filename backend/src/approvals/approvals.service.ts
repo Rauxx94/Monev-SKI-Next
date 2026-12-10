@@ -29,6 +29,14 @@ export class ApprovalsService {
         },
         include: {
           users: { select: { nama_lengkap: true } },
+          jadwal_moduls: {
+            select: {
+              tahap_aktif: true,
+              target_tahap: true,
+              jadwal_tahapan: true,
+              periodes: { select: { jumlah_review: true } },
+            },
+          },
           indikators: {
             include: {
               moduls: {
@@ -90,6 +98,14 @@ export class ApprovalsService {
         catatan_temuan: latestReview?.catatan_temuan ?? null,
         status_kesesuaian: latestReview?.status_kesesuaian ?? null,
         nama_reviewer: latestReview?.users?.nama_lengkap ?? null,
+        tahap_aktif: ev.jadwal_moduls.tahap_aktif ?? 1,
+        target_tahap: ev.jadwal_moduls.jadwal_tahapan
+          ? (ev.jadwal_moduls.target_tahap ?? 1)
+          : Math.max(
+              ev.jadwal_moduls.target_tahap ?? 1,
+              ev.jadwal_moduls.periodes?.jumlah_review ?? 1,
+            ),
+        jadwal_tahapan: ev.jadwal_moduls.jadwal_tahapan ?? null,
       };
     });
 
@@ -151,9 +167,13 @@ export class ApprovalsService {
       throw new NotFoundException('Berkas eviden yang dipilih tidak ditemukan.');
     }
 
-    const affectedModules = Array.from(
-      new Set(targetEvidens.map((e) => e.indikators.id_modul)),
-    );
+    const affectedPairs = new Map<string, { id_modul: string; id_jadwal: string }>();
+    for (const e of targetEvidens) {
+      affectedPairs.set(`${e.indikators.id_modul}::${e.id_jadwal}`, {
+        id_modul: e.indikators.id_modul,
+        id_jadwal: e.id_jadwal,
+      });
+    }
 
     await this.prisma.$transaction(async (tx) => {
       await tx.evidens.updateMany({
@@ -161,16 +181,17 @@ export class ApprovalsService {
         data: { status_eviden: 'p' },
       });
 
-      for (const idModul of affectedModules) {
+      for (const pair of affectedPairs.values()) {
         const remainingPending = await tx.evidens.count({
           where: {
-            indikators: { id_modul: idModul },
+            id_jadwal: pair.id_jadwal,
+            indikators: { id_modul: pair.id_modul },
             status_eviden: 'a',
           },
         });
         if (remainingPending === 0) {
           await tx.rekomendasi_approvals.updateMany({
-            where: { id_modul: idModul },
+            where: { id_modul: pair.id_modul, id_jadwal: pair.id_jadwal },
             data: {
               keputusan_pimpinan: 'Disetujui',
               is_dilihat_pimpinan: true,
@@ -245,13 +266,17 @@ export class ApprovalsService {
           }
           const remaining = await tx.evidens.count({
             where: {
+              ...(ev.id_jadwal ? { id_jadwal: ev.id_jadwal } : {}),
               indikators: { id_modul: ev.indikators.id_modul },
               status_eviden: 'a',
             },
           });
           if (remaining === 0) {
             await tx.rekomendasi_approvals.updateMany({
-              where: { id_modul: ev.indikators.id_modul },
+              where: {
+                id_modul: ev.indikators.id_modul,
+                ...(ev.id_jadwal ? { id_jadwal: ev.id_jadwal } : {}),
+              },
               data: {
                 keputusan_pimpinan: 'Disetujui',
                 is_dilihat_pimpinan: true,
@@ -309,10 +334,15 @@ export class ApprovalsService {
           where: { id_rekomendasi: dto.id_rekomendasi },
         })
         : await this.prisma.rekomendasi_approvals.findFirst({
-          where: { id_modul: dto.id_modul },
+          where: {
+            id_modul: dto.id_modul,
+            ...(dto.id_jadwal ? { id_jadwal: dto.id_jadwal } : {}),
+          },
+          orderBy: { id_rekomendasi: 'desc' },
         });
 
       const targetModulId = rec?.id_modul ?? dto.id_modul;
+      const targetJadwalId = rec?.id_jadwal ?? dto.id_jadwal;
       if (!targetModulId) {
         throw new NotFoundException('Data rekomendasi atau modul tidak ditemukan.');
       }
@@ -336,11 +366,35 @@ export class ApprovalsService {
           });
         }
 
+        const scopeWhere = {
+          ...(targetJadwalId ? { id_jadwal: targetJadwalId } : {}),
+          indikators: { id_modul: targetModulId },
+          ...(isApprove ? { status_eviden: { not: 'f' } } : { status_eviden: { in: ['a', 'p', 'u'] } }),
+        };
+
+        if (!isApprove && catatan) {
+          const affectedEvs = await tx.evidens.findMany({
+            where: scopeWhere,
+            select: { id_eviden: true },
+          });
+          const prefix = isRejectToSki
+            ? 'Penolakan Pimpinan (Kembali ke SKI): '
+            : 'Instruksi Revisi Pimpinan (Kembali ke PIC): ';
+          for (const item of affectedEvs) {
+            await tx.reviews.create({
+              data: {
+                id_review: randomUUID(),
+                id_eviden: item.id_eviden,
+                id_user_reviewer: user.id_user,
+                status_kesesuaian: 'tidak_sesuai',
+                catatan_temuan: `${prefix}${catatan}`,
+              },
+            });
+          }
+        }
+
         await tx.evidens.updateMany({
-          where: {
-            indikators: { id_modul: targetModulId },
-            ...(isApprove ? { status_eviden: { not: 'f' } } : {}),
-          },
+          where: scopeWhere,
           data: {
             status_eviden: isApprove ? 'p' : isRejectToSki ? 'u' : 'r',
           },
@@ -374,12 +428,12 @@ export class ApprovalsService {
     dto: CreateRecommendationDto,
   ) {
     const existing = await this.prisma.rekomendasi_approvals.findFirst({
-      where: { id_modul: dto.id_modul },
+      where: { id_modul: dto.id_modul, id_jadwal: dto.id_jadwal },
     });
 
     if (existing?.keputusan_pimpinan === 'Disetujui') {
       throw new BadRequestException(
-        'Rekomendasi resmi untuk modul ini telah disetujui Pimpinan.',
+        'Rekomendasi resmi untuk jadwal modul ini telah disetujui Pimpinan.',
       );
     }
 
@@ -415,6 +469,7 @@ export class ApprovalsService {
 
       await tx.evidens.updateMany({
         where: {
+          id_jadwal: dto.id_jadwal,
           indikators: { id_modul: dto.id_modul },
           status_eviden: 'u',
         },

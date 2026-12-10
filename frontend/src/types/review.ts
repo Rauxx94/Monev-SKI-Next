@@ -1,3 +1,5 @@
+import type { ScheduleStageItem } from './master-data';
+
 export interface ReviewModuleSummary {
   id_modul: string;
   nama_modul: string;
@@ -9,6 +11,9 @@ export interface ReviewModuleSummary {
   nama_periode: string | null;
   jumlah_review?: number;
   review_ke?: number;
+  target_tahap?: number;
+  tahap_aktif?: number;
+  jadwal_tahapan?: ScheduleStageItem[] | null;
 }
 
 export interface ReviewQueueItem {

@@ -19,15 +19,18 @@ import {
   X,
 } from 'lucide-react';
 import { useAppProfile } from '@/components/layout/AppShell';
+import ConfirmModal, { type ConfirmDialogState } from '@/components/common/ConfirmModal';
 import TemplatePreviewModal from '@/components/common/TemplatePreviewModal';
 import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
 import EvidenceUploadModal from '@/components/evidence/EvidenceUploadModal';
 import { apiRequest, trackActivity } from '@/lib/api';
 import { classifyReviewNote } from '@/lib/review-notes';
+import { getStageStatusMeta } from '@/lib/stage-status';
 import type {
   EvidenceCatalogModule,
   EvidenceItem,
   EvidenceModuleDetail,
+  EvidenceScheduleSummary,
 } from '@/types/evidence';
 import type { TemplateItem } from '@/types/master-data';
 
@@ -77,12 +80,22 @@ function getModuleStats(mod: EvidenceCatalogModule) {
 
   const fulfilled = mod.indikators.filter((ind) => {
     const ev = evMap.get(ind.id_indikator);
-    return ev && ev.status_eviden !== 'n' && ev.status_eviden !== 'r';
+    return (
+      ev &&
+      ev.status_eviden !== 'n' &&
+      ev.status_eviden !== 'r' &&
+      ev.status_eviden !== 't'
+    );
   }).length;
 
   const hasRevisi = mod.indikators.some((ind) => {
     const ev = evMap.get(ind.id_indikator);
     return ev && ev.status_eviden === 'r';
+  });
+
+  const hasPendingStage = mod.indikators.some((ind) => {
+    const ev = evMap.get(ind.id_indikator);
+    return ev && ev.status_eviden === 't';
   });
 
   const allSelesai =
@@ -92,11 +105,25 @@ function getModuleStats(mod: EvidenceCatalogModule) {
       return ev && (ev.status_eviden === 'f' || ev.status_eviden === 's');
     });
 
+  const tahapAktif = mod.active_schedule?.tahap_aktif ?? 1;
+  const targetTahap = mod.active_schedule?.target_tahap ?? 1;
+
   let statusKey: 'revisi' | 'belum' | 'review' | 'selesai' = 'belum';
   let badgeText = 'Belum Selesai';
   let badgeClass = 'belum';
 
-  if (allSelesai || mod.rekomendasi?.keputusan_pimpinan === 'Disetujui') {
+  if (allSelesai) {
+    statusKey = 'selesai';
+    badgeText = 'Selesai Final';
+    badgeClass = 'selesai';
+  } else if (
+    mod.rekomendasi?.keputusan_pimpinan === 'Disetujui' &&
+    tahapAktif < targetTahap
+  ) {
+    statusKey = 'review';
+    badgeText = `Selesai Tahap ${tahapAktif}/${targetTahap}`;
+    badgeClass = 'review';
+  } else if (mod.rekomendasi?.keputusan_pimpinan === 'Disetujui') {
     statusKey = 'selesai';
     badgeText = 'Selesai';
     badgeClass = 'selesai';
@@ -104,6 +131,10 @@ function getModuleStats(mod: EvidenceCatalogModule) {
     statusKey = 'revisi';
     badgeText = 'Perlu Revisi';
     badgeClass = 'revisi';
+  } else if (hasPendingStage) {
+    statusKey = 'belum';
+    badgeText = `Tahap ${tahapAktif}/${targetTahap} (Kirim Eviden)`;
+    badgeClass = 'belum';
   } else if (fulfilled > 0) {
     statusKey = 'review';
     badgeText = 'Menunggu Review';
@@ -124,31 +155,22 @@ function getModuleStats(mod: EvidenceCatalogModule) {
   };
 }
 
-function getStatusBadge(ev: EvidenceItem | undefined): {
+function getStatusBadge(
+  ev: EvidenceItem | undefined,
+  schedule?: EvidenceScheduleSummary | null,
+): {
   label: string;
   bg: string;
   color: string;
   border: string;
 } {
-  if (!ev || ev.status_eviden === 'n') {
-    return { label: 'Belum Diunggah', bg: '#fef3c7', color: '#92400e', border: '#fde68a' };
-  }
-  if (ev.status_eviden === 'r') {
-    return { label: 'Perlu Tindak Lanjut', bg: '#ffe4e6', color: '#9f1239', border: '#fecdd3' };
-  }
-  if (ev.status_eviden === 't') {
-    return { label: 'Pending (Review Berikutnya)', bg: '#fef3c7', color: '#92400e', border: '#fde68a' };
-  }
-  if (ev.status_eviden === 'f' || ev.status_eviden === 's') {
-    return { label: 'Sesuai (Disetujui)', bg: '#dcfce7', color: '#166534', border: '#bbf7d0' };
-  }
-  if (ev.status_eviden === 'o') {
-    return { label: 'Menunggu Ketua SKI', bg: '#dbeafe', color: '#1e40af', border: '#bfdbfe' };
-  }
-  if (ev.status_eviden === 'a' || ev.status_eviden === 'p') {
-    return { label: 'Menunggu Pimpinan', bg: '#dbeafe', color: '#1e40af', border: '#bfdbfe' };
-  }
-  return { label: 'Menunggu Review', bg: '#dbeafe', color: '#1e40af', border: '#bfdbfe' };
+  return getStageStatusMeta({
+    statusEviden: ev?.status_eviden ?? 'n',
+    tahapAktif: schedule?.tahap_aktif,
+    targetTahap: schedule?.target_tahap,
+    jadwalTahapan: schedule?.jadwal_tahapan,
+    mulaiPenilaian: schedule?.mulai_penilaian,
+  });
 }
 
 export default function EvidencePage() {
@@ -158,6 +180,7 @@ export default function EvidencePage() {
 
   const [catalog, setCatalog] = useState<EvidenceCatalogModule[]>([]);
   const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
+  const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(null);
   const [detail, setDetail] = useState<EvidenceModuleDetail | null>(null);
 
   const [catSearch, setCatSearch] = useState('');
@@ -165,6 +188,8 @@ export default function EvidencePage() {
   const [catPeriodId, setCatPeriodId] = useState<string>('all');
 
   const [detailSearch, setDetailSearch] = useState('');
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const [viewMode, setViewMode] = useState<'folder' | 'daftar'>('folder');
   const [workspaceSection, setWorkspaceSection] = useState<'files' | 'notes_ski' | 'notes_pimpinan'>('files');
   const [activityTab, setActivityTab] = useState<'all' | 'upload' | 'activity'>('all');
@@ -217,16 +242,24 @@ export default function EvidencePage() {
     }
   }, []);
 
-  const loadDetail = useCallback(async (idModul: string) => {
-    try {
-      const data = await apiRequest<EvidenceModuleDetail>(`/evidence/modules/${idModul}`);
-      setDetail(data);
-    } catch (error: unknown) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Gagal memuat detail modul eviden.',
-      );
-    }
-  }, []);
+  const loadDetail = useCallback(
+    async (idModul: string, overrideJadwalId?: string | null) => {
+      const targetJadwal =
+        overrideJadwalId !== undefined ? overrideJadwalId : selectedScheduleId;
+      const qs = targetJadwal ? `?id_jadwal=${encodeURIComponent(targetJadwal)}` : '';
+      try {
+        const data = await apiRequest<EvidenceModuleDetail>(
+          `/evidence/modules/${idModul}${qs}`,
+        );
+        setDetail(data);
+      } catch (error: unknown) {
+        setErrorMessage(
+          error instanceof Error ? error.message : 'Gagal memuat detail modul eviden.',
+        );
+      }
+    },
+    [selectedScheduleId],
+  );
 
   useEffect(() => {
     let active = true;
@@ -254,7 +287,10 @@ export default function EvidencePage() {
   useEffect(() => {
     if (!selectedModuleId) return;
     let active = true;
-    apiRequest<EvidenceModuleDetail>(`/evidence/modules/${selectedModuleId}`)
+    const qs = selectedScheduleId
+      ? `?id_jadwal=${encodeURIComponent(selectedScheduleId)}`
+      : '';
+    apiRequest<EvidenceModuleDetail>(`/evidence/modules/${selectedModuleId}${qs}`)
       .then((data) => {
         if (!active) return;
         setDetail(data);
@@ -262,7 +298,7 @@ export default function EvidencePage() {
           (res) => {
             if (active && res?.tracked) {
               void apiRequest<EvidenceModuleDetail>(
-                `/evidence/modules/${selectedModuleId}`,
+                `/evidence/modules/${selectedModuleId}${qs}`,
               )
                 .then((updated) => {
                   if (active) setDetail(updated);
@@ -284,7 +320,7 @@ export default function EvidencePage() {
     return () => {
       active = false;
     };
-  }, [selectedModuleId]);
+  }, [selectedModuleId, selectedScheduleId]);
 
   const periodOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -341,22 +377,34 @@ export default function EvidencePage() {
     });
   }, [catPeriodId, catSearch, catTab, catalog, catalogStats.statsMap]);
 
-  const handleDeleteEvidence = async (ev: EvidenceItem) => {
-    if (!window.confirm(`Hapus berkas "${ev.nama_file}"?`)) return;
-    setErrorMessage('');
-    setSuccessMessage('');
-    try {
-      await apiRequest(`/evidence/${ev.id_eviden}`, { method: 'DELETE' });
-      setSuccessMessage('Berkas eviden berhasil dihapus.');
-      if (selectedModuleId) {
-        await loadDetail(selectedModuleId);
-      }
-      await loadCatalog();
-    } catch (error: unknown) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Gagal menghapus berkas eviden.',
-      );
-    }
+  const handleDeleteEvidence = (ev: EvidenceItem) => {
+    setConfirmDialog({
+      title: 'Hapus Berkas Eviden',
+      message: `Hapus berkas "${ev.nama_file}"?`,
+      confirmLabel: 'Ya, Hapus',
+      variant: 'danger',
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        setErrorMessage('');
+        setSuccessMessage('');
+        try {
+          await apiRequest(`/evidence/${ev.id_eviden}`, { method: 'DELETE' });
+          setSuccessMessage('Berkas eviden berhasil dihapus.');
+          setConfirmDialog(null);
+          if (selectedModuleId) {
+            await loadDetail(selectedModuleId);
+          }
+          await loadCatalog();
+        } catch (error: unknown) {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Gagal menghapus berkas eviden.',
+          );
+          setConfirmDialog(null);
+        } finally {
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
   const handleDownloadTemplate = async (idModul: string, tpl: TemplateItem) => {
@@ -405,11 +453,21 @@ export default function EvidencePage() {
     const totalInd = detail.indikators.length;
     const fulfilledInds = detail.indikators.filter((ind) => {
       const ev = evMap.get(ind.id_indikator);
-      return ev && ev.status_eviden !== 'n' && ev.status_eviden !== 'r';
+      return (
+        ev &&
+        ev.status_eviden !== 'n' &&
+        ev.status_eviden !== 'r' &&
+        ev.status_eviden !== 't'
+      );
     });
     const missingInds = detail.indikators.filter((ind) => {
       const ev = evMap.get(ind.id_indikator);
-      return !ev || ev.status_eviden === 'n' || ev.status_eviden === 'r';
+      return (
+        !ev ||
+        ev.status_eviden === 'n' ||
+        ev.status_eviden === 'r' ||
+        ev.status_eviden === 't'
+      );
     });
     const pct = totalInd > 0 ? Math.round((fulfilledInds.length / totalInd) * 100) : 0;
 
@@ -447,7 +505,10 @@ export default function EvidencePage() {
     let ketStatus: 'done' | 'active' | 'pending' = 'pending';
     let pimStatus: 'done' | 'active' | 'pending' = 'pending';
 
-    if (allApproved || detail.rekomendasi?.keputusan_pimpinan === 'Disetujui') {
+    if (
+      allApproved ||
+      (detail.rekomendasi?.keputusan_pimpinan === 'Disetujui' && picDone)
+    ) {
       angStatus = 'done';
       ketStatus = 'done';
       pimStatus = 'done';
@@ -535,22 +596,34 @@ export default function EvidencePage() {
       }
     };
 
-    const handleDeleteTemplate = async (tpl: TemplateItem) => {
-      if (!window.confirm(`Hapus berkas template "${tpl.nama}"?`)) return;
-      setErrorMessage('');
-      setSuccessMessage('');
-      try {
-        await apiRequest(
-          `/modules/${detail.modul.id_modul}/template?file=${encodeURIComponent(tpl.file)}`,
-          { method: 'DELETE' },
-        );
-        setSuccessMessage(`Template "${tpl.nama}" berhasil dihapus.`);
-        await loadDetail(detail.modul.id_modul);
-      } catch (error: unknown) {
-        setErrorMessage(
-          error instanceof Error ? error.message : 'Gagal menghapus template.',
-        );
-      }
+    const handleDeleteTemplate = (tpl: TemplateItem) => {
+      setConfirmDialog({
+        title: 'Hapus Berkas Template',
+        message: `Hapus berkas template "${tpl.nama}"?`,
+        confirmLabel: 'Ya, Hapus',
+        variant: 'danger',
+        onConfirm: async () => {
+          setConfirmLoading(true);
+          setErrorMessage('');
+          setSuccessMessage('');
+          try {
+            await apiRequest(
+              `/modules/${detail.modul.id_modul}/template?file=${encodeURIComponent(tpl.file)}`,
+              { method: 'DELETE' },
+            );
+            setSuccessMessage(`Template "${tpl.nama}" berhasil dihapus.`);
+            setConfirmDialog(null);
+            await loadDetail(detail.modul.id_modul);
+          } catch (error: unknown) {
+            setErrorMessage(
+              error instanceof Error ? error.message : 'Gagal menghapus template.',
+            );
+            setConfirmDialog(null);
+          } finally {
+            setConfirmLoading(false);
+          }
+        },
+      });
     };
 
     const handleSaveIndicator = async (event: FormEvent<HTMLFormElement>) => {
@@ -602,6 +675,7 @@ export default function EvidencePage() {
               className="upl-crumb-root"
               onClick={() => {
                 setSelectedModuleId(null);
+                setSelectedScheduleId(null);
                 setDetail(null);
               }}
             >
@@ -611,7 +685,10 @@ export default function EvidencePage() {
             <select
               className="upl-modul-select"
               value={selectedModuleId}
-              onChange={(e) => setSelectedModuleId(e.target.value)}
+              onChange={(e) => {
+                setSelectedScheduleId(null);
+                setSelectedModuleId(e.target.value);
+              }}
             >
               {catalog.map((m) => (
                 <option key={m.id_modul} value={m.id_modul}>
@@ -620,6 +697,24 @@ export default function EvidencePage() {
                 </option>
               ))}
             </select>
+            {detail.schedules && detail.schedules.length > 1 && (
+              <>
+                <span className="upl-crumb-sep">›</span>
+                <select
+                  aria-label="Pilih periode jadwal"
+                  className="upl-modul-select"
+                  value={detail.schedule.id_jadwal}
+                  onChange={(e) => setSelectedScheduleId(e.target.value)}
+                >
+                  {detail.schedules.map((schItem, idx) => (
+                    <option key={schItem.id_jadwal} value={schItem.id_jadwal}>
+                      {schItem.nama_periode} {schItem.tahun}
+                      {idx === 0 ? ' (Terbaru)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
           </div>
 
           <div className="upl-tools-right">
@@ -689,19 +784,259 @@ export default function EvidencePage() {
                     </button>
                   )}
                 </div>
-                <span
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  {(detail.schedule.target_tahap ?? 1) > 1 && (
+                    <span
+                      style={{
+                        borderRadius: 9999,
+                        padding: '4px 12px',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        background: '#eff6ff',
+                        color: '#1d4ed8',
+                        border: '1px solid #bfdbfe',
+                      }}
+                    >
+                      Tahap {detail.schedule.tahap_aktif ?? 1} / {detail.schedule.target_tahap}
+                    </span>
+                  )}
+                  <span
+                    style={{
+                      borderRadius: 9999,
+                      padding: '4px 14px',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      background: isLocked ? '#f1f5f9' : '#dcfce7',
+                      color: isLocked ? '#475569' : '#166534',
+                    }}
+                  >
+                    {isLocked ? 'Terkunci' : 'Bebas diubah'}
+                  </span>
+                </div>
+              </div>
+
+              {detail.schedules && detail.schedules.length > 1 && (() => {
+                const chronological = [...detail.schedules].reverse();
+                const activeIdx = chronological.findIndex(
+                  (s) => s.id_jadwal === detail.schedule.id_jadwal,
+                );
+                const activeNumber = activeIdx >= 0 ? activeIdx + 1 : chronological.length;
+                return (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                      padding: 12,
+                      background: '#f8fafc',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: 14,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <span style={{ fontSize: 12.5, fontWeight: 800, color: '#0f172a' }}>
+                        Progres Semua Periode Penilaian
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: 800,
+                          padding: '3px 10px',
+                          borderRadius: 99,
+                          background: '#006a55',
+                          color: '#ffffff',
+                        }}
+                      >
+                        Sedang di Periode ke-{activeNumber} dari {chronological.length}
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))',
+                        gap: 8,
+                      }}
+                    >
+                      {chronological.map((schItem, idx) => {
+                        const periodNum = idx + 1;
+                        const isSelected = schItem.id_jadwal === detail.schedule.id_jadwal;
+                        const isNewest = idx === chronological.length - 1;
+                        const itemPct = schItem.pct ?? 0;
+                        const itemDone = Boolean(schItem.is_completed);
+                        const itemFilled = schItem.filled_count ?? 0;
+                        const itemTotal = schItem.total_indikator ?? detail.indikators.length;
+                        const tAktif = schItem.tahap_aktif ?? 1;
+                        const tTarget = schItem.target_tahap ?? 1;
+                        return (
+                          <button
+                            key={schItem.id_jadwal}
+                            type="button"
+                            onClick={() => setSelectedScheduleId(schItem.id_jadwal)}
+                            style={{
+                              textAlign: 'left',
+                              padding: '10px 12px',
+                              borderRadius: 12,
+                              cursor: 'pointer',
+                              border: isSelected
+                                ? '2px solid #006a55'
+                                : itemDone
+                                  ? '1px solid #86efac'
+                                  : '1px solid #cbd5e1',
+                              background: isSelected
+                                ? '#ecfdf5'
+                                : itemDone
+                                  ? '#f0fdf4'
+                                  : '#ffffff',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 6,
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 6,
+                              }}
+                            >
+                              <span
+                                style={{
+                                  fontSize: 10.5,
+                                  fontWeight: 800,
+                                  color: isSelected ? '#006a55' : '#475569',
+                                  letterSpacing: '0.03em',
+                                }}
+                              >
+                                PERIODE {periodNum}
+                                {isNewest ? ' (AKTIF)' : ''}
+                              </span>
+                              <span
+                                style={{
+                                  fontSize: 10.5,
+                                  fontWeight: 700,
+                                  padding: '1px 7px',
+                                  borderRadius: 99,
+                                  background: itemDone
+                                    ? '#dcfce7'
+                                    : itemPct > 0
+                                      ? '#dbeafe'
+                                      : '#fef3c7',
+                                  color: itemDone
+                                    ? '#166534'
+                                    : itemPct > 0
+                                      ? '#1e40af'
+                                      : '#92400e',
+                                }}
+                              >
+                                {itemDone
+                                  ? 'Selesai Final'
+                                  : `${itemFilled}/${itemTotal} (${itemPct}%)`}
+                              </span>
+                            </div>
+                            <div style={{ fontSize: 13, fontWeight: 800, color: '#0f172a' }}>
+                              {schItem.nama_periode} {schItem.tahun}
+                            </div>
+                            <div
+                              style={{
+                                height: 5,
+                                borderRadius: 99,
+                                background: '#e2e8f0',
+                                overflow: 'hidden',
+                              }}
+                            >
+                              <div
+                                style={{
+                                  width: `${itemPct}%`,
+                                  height: '100%',
+                                  background: itemDone ? '#16a34a' : '#006a55',
+                                }}
+                              />
+                            </div>
+                            <div style={{ fontSize: 11, color: '#64748b' }}>
+                              {tTarget > 1 ? `Tahap ${tAktif}/${tTarget} · ` : ''}
+                              Tenggat {formatDateIndo(schItem.tenggat_unggah)}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {(detail.schedule.target_tahap ?? 1) > 1 && (
+                <div
                   style={{
-                    borderRadius: 9999,
-                    padding: '4px 14px',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    background: isLocked ? '#f1f5f9' : '#dcfce7',
-                    color: isLocked ? '#475569' : '#166534',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: 12,
+                    padding: '10px 12px',
                   }}
                 >
-                  {isLocked ? 'Terkunci' : 'Bebas diubah'}
-                </span>
-              </div>
+                  {Array.from(
+                    { length: detail.schedule.target_tahap ?? 1 },
+                    (_, i) => i + 1,
+                  ).map((t) => {
+                    const aktif = detail.schedule.tahap_aktif ?? 1;
+                    const total = detail.schedule.target_tahap ?? 1;
+                    const isDone = t < aktif;
+                    const isCurrent = t === aktif;
+                    const stageSchedule = detail.schedule.jadwal_tahapan?.find(
+                      (s) => s.tahap === t,
+                    );
+                    return (
+                      <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            padding: '4px 10px',
+                            borderRadius: 9999,
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            background: isDone
+                              ? '#dcfce7'
+                              : isCurrent
+                                ? '#087066'
+                                : '#ffffff',
+                            color: isDone
+                              ? '#166534'
+                              : isCurrent
+                                ? '#ffffff'
+                                : '#64748b',
+                            border: `1px solid ${isDone ? '#bbf7d0' : isCurrent ? '#087066' : '#cbd5e1'
+                              }`,
+                          }}
+                        >
+                          {isDone ? <Check size={12} /> : null}
+                          Tahap {t}
+                          {t === total ? ' (Final)' : ''}
+                          {stageSchedule?.tenggat_unggah
+                            ? ` · ${formatDateIndo(stageSchedule.tenggat_unggah)}`
+                            : ''}
+                        </span>
+                        {t < total && (
+                          <span style={{ color: '#94a3b8', fontSize: 12 }}>→</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
               <div style={{ fontSize: 13, color: '#64748b' }}>
                 <strong style={{ color: '#0f172a' }}>
@@ -1117,7 +1452,7 @@ export default function EvidencePage() {
                 ) : (
                   displayInds.map((ind, idx) => {
                     const ev = evMap.get(ind.id_indikator);
-                    const badge = getStatusBadge(ev);
+                    const badge = getStatusBadge(ev, detail.schedule);
                     const canReviseOnLock = ev?.status_eviden === 'r' && !detail.schedule.is_locked;
                     const lockAction = isLocked && !canReviseOnLock;
 
@@ -1228,7 +1563,7 @@ export default function EvidencePage() {
                               !['a', 'p', 'f', 's'].includes(ev.status_eviden) && (
                                 <button
                                   type="button"
-                                  className="btn warn-o sm"
+                                  className={ev.status_eviden === 't' ? 'btn sm' : 'btn warn-o sm'}
                                   style={{ flexShrink: 0, fontSize: 11.5, padding: '4px 10px' }}
                                   onClick={() =>
                                     setUploadTarget({
@@ -1239,11 +1574,13 @@ export default function EvidencePage() {
                                       inputType: ind.input_type || 'file',
                                       catatanTemuan: ev.catatan_temuan,
                                       existingEvidence: ev,
-                                      isChangeMode: true,
+                                      isChangeMode: ev.status_eviden !== 't' && ev.status_eviden !== 'r',
                                     })
                                   }
                                 >
-                                  Ubah File
+                                  {ev.status_eviden === 't'
+                                    ? `Kirim Tahap ${detail.schedule.tahap_aktif ?? 2}`
+                                    : 'Ubah File'}
                                 </button>
                               )}
                           </div>
@@ -1331,7 +1668,7 @@ export default function EvidencePage() {
                               {perms?.can_create && (
                                 <button
                                   type="button"
-                                  className="btn warn-o sm"
+                                  className={ev.status_eviden === 't' ? 'btn sm' : 'btn warn-o sm'}
                                   onClick={() =>
                                     setUploadTarget({
                                       idJadwal: detail.schedule.id_jadwal,
@@ -1340,11 +1677,13 @@ export default function EvidencePage() {
                                       deskripsiIndikator: ind.deskripsi_indikator,
                                       inputType: ind.input_type || 'file',
                                       existingEvidence: ev,
-                                      isChangeMode: true,
+                                      isChangeMode: ev.status_eviden !== 't' && ev.status_eviden !== 'r',
                                     })
                                   }
                                 >
-                                  Ubah File
+                                  {ev.status_eviden === 't'
+                                    ? `Kirim Tahap ${detail.schedule.tahap_aktif ?? 2}`
+                                    : 'Ubah File'}
                                 </button>
                               )}
                               {perms?.can_delete && (
@@ -1382,7 +1721,7 @@ export default function EvidencePage() {
                     <tbody>
                       {displayInds.map((ind, idx) => {
                         const ev = evMap.get(ind.id_indikator);
-                        const badge = getStatusBadge(ev);
+                        const badge = getStatusBadge(ev, detail.schedule);
                         const canReviseOnLock =
                           ev?.status_eviden === 'r' && !detail.schedule.is_locked;
                         const lockAction = isLocked && !canReviseOnLock;
@@ -1791,7 +2130,7 @@ export default function EvidencePage() {
             <div className="modal-card" style={{ maxWidth: 600 }}>
               {(() => {
                 const { nomor, fileLabel, ind, ev } = indDetailTarget;
-                const badge = getStatusBadge(ev);
+                const badge = getStatusBadge(ev, detail.schedule);
                 const note = classifyReviewNote(ev?.catatan_temuan);
                 const isPim = note?.source === 'pimpinan';
                 return (
@@ -1934,11 +2273,16 @@ export default function EvidencePage() {
                                   inputType: ind.input_type || 'file',
                                   catatanTemuan: ev?.catatan_temuan,
                                   existingEvidence: ev ?? null,
-                                  isChangeMode: Boolean(ev),
+                                  isChangeMode: Boolean(ev) && ev?.status_eviden !== 't' && ev?.status_eviden !== 'r',
                                 });
                               }}
                             >
-                              <Upload size={13} /> {ev ? 'Ubah / Upload Folder & Link GDrive' : 'Upload Folder / File / Link GDrive'}
+                              <Upload size={13} />{' '}
+                              {ev?.status_eviden === 't'
+                                ? `Kirim Eviden Tahap ${detail.schedule.tahap_aktif ?? 2}`
+                                : ev
+                                  ? 'Ubah / Upload Folder & Link GDrive'
+                                  : 'Upload Folder / File / Link GDrive'}
                             </button>
                           )}
                         {canEditModule && (
@@ -1967,6 +2311,12 @@ export default function EvidencePage() {
             </div>
           </div>
         )}
+
+        <ConfirmModal
+          dialog={confirmDialog}
+          loading={confirmLoading}
+          onClose={() => setConfirmDialog(null)}
+        />
       </div>
     );
   }
@@ -2088,14 +2438,20 @@ export default function EvidencePage() {
                     </div>
                   </div>
 
-                  <div className="upl-task-deadline">Tenggat: {tenggat}</div>
+                  <div className="upl-task-deadline">
+                    Tenggat: {tenggat}
+                    {mod.schedules.length > 1 ? ` · ${mod.schedules.length} Periode` : ''}
+                  </div>
                 </div>
 
                 <div>
                   <button
                     type="button"
                     className={`upl-task-btn ${isSelesai ? 'selesai' : ''}`}
-                    onClick={() => setSelectedModuleId(mod.id_modul)}
+                    onClick={() => {
+                      setSelectedScheduleId(null);
+                      setSelectedModuleId(mod.id_modul);
+                    }}
                   >
                     Buka Tugas
                   </button>

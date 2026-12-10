@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAppProfile } from '@/components/layout/AppShell';
+import ConfirmModal, { type ConfirmDialogState } from '@/components/common/ConfirmModal';
 import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
 import { apiRequest, trackActivity } from '@/lib/api';
 import type { EvidenceItem } from '@/types/evidence';
@@ -24,6 +25,11 @@ interface RepositoryRow extends EvidenceItem {
   id_modul: string;
   nama_modul: string;
   nama_unit: string;
+  id_periode?: string;
+  nama_periode?: string;
+  siklus?: string;
+  tahun?: number;
+  tenggat_unggah?: string | null;
   deskripsi_indikator: string;
   nomor_urut?: number;
   folder_label?: string | null;
@@ -35,6 +41,17 @@ interface ModuleFolder {
   id_modul: string;
   nama_modul: string;
   nama_unit: string;
+  files: RepositoryRow[];
+  periodsCount: number;
+  indicatorsCount: number;
+}
+
+interface PeriodFolder {
+  id_jadwal: string;
+  nama_periode: string;
+  siklus: string;
+  tahun: number | null;
+  tenggat_unggah: string | null;
   files: RepositoryRow[];
   indicatorsCount: number;
 }
@@ -70,10 +87,13 @@ export default function RepositoryPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'folder' | 'all'>('folder');
   const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
+  const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(null);
   const [selectedIndicatorId, setSelectedIndicatorId] = useState<string | null>(null);
   const [previewTarget, setPreviewTarget] = useState<EvidenceItem | null>(null);
   const [historyTarget, setHistoryTarget] = useState<RepositoryRow | null>(null);
   const [loading, setLoading] = useState(true);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
@@ -111,29 +131,41 @@ export default function RepositoryPage() {
     };
   }, []);
 
-  const handleDelete = async (row: RepositoryRow | EvidenceItem, scope: 'slot' | 'single') => {
+  const handleDelete = (row: RepositoryRow | EvidenceItem, scope: 'slot' | 'single') => {
     const versionCount = 'version_count' in row ? (row.version_count ?? 1) : 1;
     const confirmText =
       scope === 'slot' && versionCount > 1
         ? `Hapus berkas "${row.nama_file}" beserta seluruh ${versionCount} versinya dari repositori?`
         : `Hapus berkas "${row.nama_file}" (v${row.versi}) dari repositori?`;
-    if (!window.confirm(confirmText)) return;
-    setErrorMessage('');
-    setSuccessMessage('');
-    try {
-      const query = scope === 'slot' ? '?scope=slot' : '';
-      const res = await apiRequest<{ message: string }>(
-        `/repository/evidence/${row.id_eviden}${query}`,
-        { method: 'DELETE' },
-      );
-      setSuccessMessage(res.message);
-      setHistoryTarget(null);
-      await loadRepository();
-    } catch (error: unknown) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Gagal menghapus berkas dari repositori.',
-      );
-    }
+    setConfirmDialog({
+      title: 'Hapus Berkas Repositori',
+      message: confirmText,
+      confirmLabel: 'Ya, Hapus',
+      variant: 'danger',
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        setErrorMessage('');
+        setSuccessMessage('');
+        try {
+          const query = scope === 'slot' ? '?scope=slot' : '';
+          const res = await apiRequest<{ message: string }>(
+            `/repository/evidence/${row.id_eviden}${query}`,
+            { method: 'DELETE' },
+          );
+          setSuccessMessage(res.message);
+          setHistoryTarget(null);
+          setConfirmDialog(null);
+          await loadRepository();
+        } catch (error: unknown) {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Gagal menghapus berkas dari repositori.',
+          );
+          setConfirmDialog(null);
+        } finally {
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
   const filtered = useMemo(() => {
@@ -144,6 +176,7 @@ export default function RepositoryPage() {
         r.nama_file.toLowerCase().includes(q) ||
         r.nama_modul.toLowerCase().includes(q) ||
         r.nama_unit.toLowerCase().includes(q) ||
+        (r.nama_periode?.toLowerCase().includes(q) ?? false) ||
         r.deskripsi_indikator.toLowerCase().includes(q) ||
         (r.folder_label?.toLowerCase().includes(q) ?? false),
     );
@@ -159,6 +192,7 @@ export default function RepositoryPage() {
           nama_modul: row.nama_modul,
           nama_unit: row.nama_unit,
           files: [],
+          periodsCount: 0,
           indicatorsCount: 0,
         };
         map.set(row.id_modul, folder);
@@ -166,6 +200,7 @@ export default function RepositoryPage() {
       folder.files.push(row);
     }
     for (const folder of map.values()) {
+      folder.periodsCount = new Set(folder.files.map((f) => f.id_jadwal)).size;
       folder.indicatorsCount = new Set(folder.files.map((f) => f.id_indikator)).size;
     }
     return Array.from(map.values()).sort((a, b) =>
@@ -178,10 +213,42 @@ export default function RepositoryPage() {
     [moduleFolders, selectedModuleId],
   );
 
-  const indicatorFolders = useMemo<IndicatorFolder[]>(() => {
+  const periodFolders = useMemo<PeriodFolder[]>(() => {
     if (!activeModule) return [];
-    const map = new Map<string, IndicatorFolder>();
+    const map = new Map<string, PeriodFolder>();
     for (const file of activeModule.files) {
+      let folder = map.get(file.id_jadwal);
+      if (!folder) {
+        folder = {
+          id_jadwal: file.id_jadwal,
+          nama_periode: file.nama_periode ?? 'Periode Penilaian',
+          siklus: file.siklus ?? '',
+          tahun: file.tahun ?? null,
+          tenggat_unggah: file.tenggat_unggah ?? null,
+          files: [],
+          indicatorsCount: 0,
+        };
+        map.set(file.id_jadwal, folder);
+      }
+      folder.files.push(file);
+    }
+    for (const folder of map.values()) {
+      folder.indicatorsCount = new Set(folder.files.map((f) => f.id_indikator)).size;
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      (b.tenggat_unggah ?? '').localeCompare(a.tenggat_unggah ?? ''),
+    );
+  }, [activeModule]);
+
+  const activePeriod = useMemo(
+    () => periodFolders.find((p) => p.id_jadwal === selectedScheduleId) ?? null,
+    [periodFolders, selectedScheduleId],
+  );
+
+  const indicatorFolders = useMemo<IndicatorFolder[]>(() => {
+    if (!activePeriod) return [];
+    const map = new Map<string, IndicatorFolder>();
+    for (const file of activePeriod.files) {
       let folder = map.get(file.id_indikator);
       if (!folder) {
         folder = {
@@ -205,7 +272,7 @@ export default function RepositoryPage() {
       );
     }
     return Array.from(map.values()).sort((a, b) => a.nomor_urut - b.nomor_urut);
-  }, [activeModule]);
+  }, [activePeriod]);
 
   const activeIndicator = useMemo(
     () =>
@@ -391,13 +458,15 @@ export default function RepositoryPage() {
             color: '#475569',
           }}
         >
-          {(activeModule || activeIndicator) && (
+          {(activeModule || activePeriod || activeIndicator) && (
             <button
               type="button"
               className="btn o sm"
               onClick={() => {
                 if (activeIndicator) {
                   setSelectedIndicatorId(null);
+                } else if (activePeriod) {
+                  setSelectedScheduleId(null);
                 } else {
                   setSelectedModuleId(null);
                 }
@@ -410,6 +479,7 @@ export default function RepositoryPage() {
             type="button"
             onClick={() => {
               setSelectedModuleId(null);
+              setSelectedScheduleId(null);
               setSelectedIndicatorId(null);
             }}
             style={{
@@ -428,6 +498,28 @@ export default function RepositoryPage() {
               <ChevronRight size={14} color="#94a3b8" />
               <button
                 type="button"
+                onClick={() => {
+                  setSelectedScheduleId(null);
+                  setSelectedIndicatorId(null);
+                }}
+                style={{
+                  background: 'none',
+                  border: 0,
+                  padding: '2px 4px',
+                  cursor: 'pointer',
+                  color: !activePeriod ? '#006a55' : '#475569',
+                  fontWeight: !activePeriod ? 800 : 600,
+                }}
+              >
+                {activeModule.nama_modul}
+              </button>
+            </>
+          )}
+          {activePeriod && (
+            <>
+              <ChevronRight size={14} color="#94a3b8" />
+              <button
+                type="button"
                 onClick={() => setSelectedIndicatorId(null)}
                 style={{
                   background: 'none',
@@ -438,7 +530,8 @@ export default function RepositoryPage() {
                   fontWeight: !activeIndicator ? 800 : 600,
                 }}
               >
-                {activeModule.nama_modul}
+                {activePeriod.nama_periode}
+                {activePeriod.tahun ? ` ${activePeriod.tahun}` : ''}
               </button>
             </>
           )}
@@ -475,6 +568,7 @@ export default function RepositoryPage() {
                 type="button"
                 onClick={() => {
                   setSelectedModuleId(mod.id_modul);
+                  setSelectedScheduleId(null);
                   setSelectedIndicatorId(null);
                   void trackActivity('Membaca & Melihat Modul', mod.nama_modul);
                 }}
@@ -513,7 +607,67 @@ export default function RepositoryPage() {
                   </div>
                   <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
                     <span className="tag ok">{mod.files.length} berkas</span>
-                    <span className="tag">{mod.indicatorsCount} indikator</span>
+                    <span className="tag">{mod.periodsCount} periode</span>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        ) : !activePeriod ? (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))',
+              gap: 14,
+            }}
+          >
+            {periodFolders.map((per) => (
+              <button
+                key={per.id_jadwal}
+                type="button"
+                onClick={() => {
+                  setSelectedScheduleId(per.id_jadwal);
+                  setSelectedIndicatorId(null);
+                }}
+                style={{
+                  textAlign: 'left',
+                  padding: 16,
+                  borderRadius: 14,
+                  border: '1px solid #e2e8f0',
+                  background: '#ffffff',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 12,
+                }}
+              >
+                <div
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 10,
+                    background: '#eff6ff',
+                    color: '#1d4ed8',
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Folder size={20} />
+                </div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: '#0f172a' }}>
+                    {per.nama_periode}
+                    {per.tahun ? ` ${per.tahun}` : ''}
+                  </div>
+                  {per.siklus && (
+                    <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                      Siklus {per.siklus}
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+                    <span className="tag ok">{per.files.length} berkas</span>
+                    <span className="tag">{per.indicatorsCount} indikator</span>
                   </div>
                 </div>
               </button>
@@ -662,6 +816,11 @@ export default function RepositoryPage() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        dialog={confirmDialog}
+        loading={confirmLoading}
+        onClose={() => setConfirmDialog(null)}
+      />
     </div>
   );
 }

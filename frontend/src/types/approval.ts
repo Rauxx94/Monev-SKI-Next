@@ -1,3 +1,5 @@
+import type { ScheduleStageItem } from './master-data';
+
 export interface ApprovalQueueItem {
   id_eviden: string;
   id_jadwal: string;
@@ -20,6 +22,9 @@ export interface ApprovalQueueItem {
   catatan_temuan: string | null;
   status_kesesuaian: string | null;
   nama_reviewer: string | null;
+  tahap_aktif?: number;
+  target_tahap?: number;
+  jadwal_tahapan?: ScheduleStageItem[] | null;
 }
 
 export interface RecommendationItem {

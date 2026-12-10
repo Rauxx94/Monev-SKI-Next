@@ -228,11 +228,19 @@ export class ModulesController {
 
   @Delete(':id')
   @RequirePermission('mod', 'can_delete')
-  async remove(@Request() request: ExpressRequest, @Param('id') id: string) {
-    const result = await this.modulesService.remove(id);
+  async remove(
+    @Request() request: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Query('force') force?: string,
+  ) {
+    const isForce = force === 'true';
+    const result = await this.modulesService.remove(id, {
+      force: isForce,
+      idRole: request.user?.id_role,
+    });
     setAuditMeta(
       request,
-      'Hapus Modul Pengawasan',
+      isForce ? 'Hapus Paksa Modul Pengawasan' : 'Hapus Modul Pengawasan',
       `Modul: ${result.nama_modul} (ID: ${id})`,
     );
     return result;

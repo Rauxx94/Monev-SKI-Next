@@ -56,6 +56,9 @@ model jadwal_moduls {
   tenggat_unggah        DateTime                @db.Timestamp(6)
   mulai_penilaian       DateTime                @db.Timestamp(6)
   is_locked             Boolean?                @default(false)
+  target_tahap          Int                     @default(1)
+  tahap_aktif           Int                     @default(1)
+  jadwal_tahapan        Json?
   evidens               evidens[]
   moduls                moduls                  @relation(fields: [id_modul], references: [id_modul], onDelete: NoAction, onUpdate: NoAction, map: "fk_jadwal_modul")
   periodes              periodes                @relation(fields: [id_periode], references: [id_periode], onDelete: NoAction, onUpdate: NoAction, map: "fk_jadwal_periode")

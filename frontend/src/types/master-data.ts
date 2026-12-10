@@ -49,6 +49,12 @@ export interface ModuleRecord {
   _count?: { indikators: number; jadwal_moduls: number };
 }
 
+export interface ScheduleStageItem {
+  tahap: number;
+  mulai_penilaian: string;
+  tenggat_unggah: string;
+}
+
 export interface ScheduleRecord {
   id_jadwal: string;
   id_periode: string;
@@ -56,6 +62,9 @@ export interface ScheduleRecord {
   tenggat_unggah: string;
   mulai_penilaian: string;
   is_locked: boolean | null;
+  target_tahap?: number;
+  tahap_aktif?: number;
+  jadwal_tahapan?: ScheduleStageItem[] | null;
   periodes: PeriodRecord;
   moduls: Pick<
     ModuleRecord,

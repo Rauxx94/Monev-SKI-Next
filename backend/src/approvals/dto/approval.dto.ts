@@ -31,6 +31,10 @@ export class LeaderDecisionDto {
   @IsString()
   id_modul?: string;
 
+  @IsOptional()
+  @IsString()
+  id_jadwal?: string;
+
   @IsIn(LEADER_DECISIONS)
   keputusan!: LeaderDecisionValue;
 

@@ -12,10 +12,12 @@ import {
   mkdirSync,
   readFileSync,
   statSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { basename, extname, join, resolve } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateModuleDto, UpdateModuleDto } from './dto/module.dto';
 
@@ -27,6 +29,9 @@ export interface TemplateEntry {
 
 const UPLOADS_TEMPLATES_ROOT = resolve(
   join(__dirname, '..', '..', 'uploads', 'templates'),
+);
+const UPLOADS_EVIDENS_ROOT = resolve(
+  join(__dirname, '..', '..', 'uploads', 'evidens'),
 );
 
 function getManifestPath(idModul: string): string {
@@ -244,6 +249,23 @@ export class ModulesService {
     }
     await this.ensureUnit(dto.id_unit_pic);
     await this.ensureUniqueName(dto.nama_modul);
+    const period = await this.prisma.periodes.findUnique({
+      where: { id_periode: dto.jadwal.id_periode },
+      select: { id_periode: true, jumlah_review: true },
+    });
+    if (!period) {
+      throw new NotFoundException('Periode pengawasan tidak ditemukan.');
+    }
+    const targetTahap =
+      dto.jadwal.target_tahap ??
+      dto.jadwal.jadwal_tahapan?.length ??
+      period.jumlah_review ??
+      1;
+    const tahapAktif = dto.jadwal.tahap_aktif ?? 1;
+    const jadwalTahapan = dto.jadwal.jadwal_tahapan
+      ? (dto.jadwal.jadwal_tahapan as unknown as Prisma.InputJsonValue)
+      : undefined;
+
     return this.prisma.moduls.create({
       data: {
         id_modul: randomUUID(),
@@ -266,6 +288,9 @@ export class ModulesService {
             tenggat_unggah: parseWibDateTime(dto.jadwal.tenggat_unggah, '23:59:59'),
             mulai_penilaian: parseWibDateTime(dto.jadwal.mulai_penilaian, '00:00:00'),
             is_locked: dto.jadwal.is_locked ?? false,
+            target_tahap: targetTahap,
+            tahap_aktif: tahapAktif,
+            ...(jadwalTahapan !== undefined ? { jadwal_tahapan: jadwalTahapan } : {}),
           },
         },
       },
@@ -465,24 +490,78 @@ export class ModulesService {
     return { id_modul: id, nama_modul: current.nama_modul, cleared: true };
   }
 
-  async remove(id: string) {
-    await this.findById(id);
+  async remove(
+    id: string,
+    options?: { force?: boolean; idRole?: string },
+  ) {
+    const modul = await this.findById(id);
     const [evidensCount, recommendationCount] = await Promise.all([
       this.prisma.evidens.count({ where: { indikators: { id_modul: id } } }),
       this.prisma.rekomendasi_approvals.count({ where: { id_modul: id } }),
     ]);
 
-    if (evidensCount > 0 || recommendationCount > 0) {
+    const hasDependencies = evidensCount > 0 || recommendationCount > 0;
+    if (hasDependencies && !options?.force) {
       throw new ConflictException(
         'Modul sudah memiliki riwayat eviden atau rekomendasi approval dan tidak dapat dihapus.',
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    if (
+      options?.force &&
+      !['role-adm', 'role-ket', 'role-ang'].includes(options.idRole ?? '')
+    ) {
+      throw new ForbiddenException(
+        'Hanya Admin dan Tim SKI yang diizinkan menghapus paksa modul.',
+      );
+    }
+
+    const evidensFiles = options?.force
+      ? await this.prisma.evidens.findMany({
+          where: { indikators: { id_modul: id } },
+          select: { path_file: true },
+        })
+      : [];
+
+    const deleted = await this.prisma.$transaction(async (tx) => {
+      if (options?.force) {
+        await tx.reviews.deleteMany({
+          where: { evidens: { indikators: { id_modul: id } } },
+        });
+        await tx.evidens.deleteMany({
+          where: { indikators: { id_modul: id } },
+        });
+        await tx.rekomendasi_approvals.deleteMany({ where: { id_modul: id } });
+      }
       await tx.jadwal_moduls.deleteMany({ where: { id_modul: id } });
       await tx.indikators.deleteMany({ where: { id_modul: id } });
       return tx.moduls.delete({ where: { id_modul: id } });
     });
+
+    // Bersihkan file fisik eviden & template modul setelah transaksi berhasil
+    for (const ev of evidensFiles) {
+      if (ev.path_file && ev.path_file.startsWith('uploads/evidens/')) {
+        const diskPath = resolve(
+          join(UPLOADS_EVIDENS_ROOT, basename(ev.path_file)),
+        );
+        if (diskPath.startsWith(UPLOADS_EVIDENS_ROOT) && existsSync(diskPath)) {
+          try {
+            unlinkSync(diskPath);
+          } catch {}
+        }
+      }
+    }
+    const templates = parseTemplatesField(modul.file_referensi);
+    for (const tpl of templates) {
+      const diskPath = resolve(join(UPLOADS_TEMPLATES_ROOT, basename(tpl.file)));
+      if (diskPath.startsWith(UPLOADS_TEMPLATES_ROOT) && existsSync(diskPath)) {
+        try {
+          unlinkSync(diskPath);
+        } catch {}
+      }
+    }
+
+    return deleted;
   }
 
   private async findById(id: string) {

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { parseWibDateTime } from '../schedules/wib-datetime.util';
 import type { SubmitReviewsDto } from './dto/review.dto';
 
 export interface ReviewRequestUser {
@@ -80,7 +81,7 @@ export class ReviewsService {
             },
           },
         },
-        orderBy: [{ versi: 'desc' }, { waktu_unggah: 'desc' }],
+        orderBy: [{ waktu_unggah: 'desc' }, { versi: 'desc' }],
       }),
     ]);
 
@@ -158,6 +159,11 @@ export class ReviewsService {
           nama_periode: sch?.periodes?.nama_periode ?? null,
           jumlah_review: sch?.periodes?.jumlah_review ?? 1,
           review_ke: maxReviewByModule.get(m.id_modul) ?? 1,
+          target_tahap: sch?.jadwal_tahapan
+            ? (sch.target_tahap ?? 1)
+            : Math.max(sch?.target_tahap ?? 1, sch?.periodes?.jumlah_review ?? 1),
+          tahap_aktif: sch?.tahap_aktif ?? 1,
+          jadwal_tahapan: sch?.jadwal_tahapan ?? null,
         };
       }),
       units,
@@ -252,15 +258,96 @@ export class ReviewsService {
   async finalizeModule(idModul: string) {
     const modul = await this.prisma.moduls.findUnique({
       where: { id_modul: idModul },
-      select: { id_modul: true, nama_modul: true },
+      select: {
+        id_modul: true,
+        nama_modul: true,
+        jadwal_moduls: {
+          include: { periodes: { select: { jumlah_review: true } } },
+          orderBy: { tenggat_unggah: 'desc' },
+          take: 1,
+        },
+      },
     });
     if (!modul) {
       throw new NotFoundException('Modul pengawasan tidak ditemukan.');
     }
 
+    const sch = modul.jadwal_moduls[0] ?? null;
+    const targetTahap = sch?.jadwal_tahapan
+      ? (sch.target_tahap ?? 1)
+      : Math.max(sch?.target_tahap ?? 1, sch?.periodes?.jumlah_review ?? 1);
+    const tahapAktif = sch?.tahap_aktif ?? 1;
+
+    if (sch && tahapAktif < targetTahap) {
+      const nextTahap = tahapAktif + 1;
+      const stages = Array.isArray(sch.jadwal_tahapan)
+        ? (sch.jadwal_tahapan as Array<{
+          tahap?: number;
+          mulai_penilaian?: string;
+          tenggat_unggah?: string;
+        }>)
+        : [];
+      const nextStage = stages.find((s) => s.tahap === nextTahap);
+
+      const updatedCount = await this.prisma.$transaction(async (tx) => {
+        await tx.jadwal_moduls.update({
+          where: { id_jadwal: sch.id_jadwal },
+          data: {
+            tahap_aktif: nextTahap,
+            is_locked: false,
+            ...(nextStage?.mulai_penilaian
+              ? {
+                mulai_penilaian: parseWibDateTime(
+                  nextStage.mulai_penilaian,
+                  '00:00:00',
+                ),
+              }
+              : {}),
+            ...(nextStage?.tenggat_unggah
+              ? {
+                tenggat_unggah: parseWibDateTime(
+                  nextStage.tenggat_unggah,
+                  '23:59:59',
+                ),
+              }
+              : {}),
+          },
+        });
+
+        const evUpdate = await tx.evidens.updateMany({
+          where: {
+            id_jadwal: sch.id_jadwal,
+            status_eviden: { in: ['p', 'a'] },
+          },
+          data: { status_eviden: 't' },
+        });
+
+        // Bersihkan rekomendasi tahap sebelumnya agar Ketua SKI dapat mengirim
+        // rekomendasi baru untuk tahap berikutnya setelah review selesai.
+        await tx.rekomendasi_approvals.deleteMany({
+          where: {
+            id_modul: idModul,
+            id_jadwal: sch.id_jadwal,
+          },
+        });
+
+        return evUpdate.count;
+      });
+
+      return {
+        id_modul: idModul,
+        nama_modul: modul.nama_modul,
+        advanced: true,
+        tahap_aktif: nextTahap,
+        target_tahap: targetTahap,
+        updated: updatedCount,
+        message: `Tahap ${tahapAktif} selesai! Modul "${modul.nama_modul}" berlanjut ke Tahap ${nextTahap}/${targetTahap} (Pending).`,
+      };
+    }
+
     const result = await this.prisma.evidens.updateMany({
       where: {
-        indikators: { id_modul: idModul },
+        ...(sch ? { id_jadwal: sch.id_jadwal } : { indikators: { id_modul: idModul } }),
         status_eviden: { in: ['p', 'a'] },
       },
       data: { status_eviden: 'f' },
@@ -269,8 +356,11 @@ export class ReviewsService {
     return {
       id_modul: idModul,
       nama_modul: modul.nama_modul,
+      advanced: false,
+      tahap_aktif: tahapAktif,
+      target_tahap: targetTahap,
       updated: result.count,
-      message: `Seluruh berkas modul "${modul.nama_modul}" telah dinyatakan Selesai.`,
+      message: `Seluruh berkas modul "${modul.nama_modul}" telah dinyatakan Selesai Final.`,
     };
   }
 }

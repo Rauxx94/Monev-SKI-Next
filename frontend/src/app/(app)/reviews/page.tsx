@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Eye, Search } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
+import ConfirmModal, { type ConfirmDialogState } from '@/components/common/ConfirmModal';
 import { useAppProfile } from '@/components/layout/AppShell';
 import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
 import ReviewEvalModal from '@/components/reviews/ReviewEvalModal';
@@ -10,6 +11,7 @@ import { apiRequest, trackActivity } from '@/lib/api';
 import { classifyReviewNote } from '@/lib/review-notes';
 import type { EvidenceItem } from '@/types/evidence';
 import type { ReviewQueueItem, ReviewQueueResponse } from '@/types/review';
+import { getStageStatusMeta } from '@/lib/stage-status';
 
 type ReviewTab =
   | 'pending'
@@ -42,29 +44,6 @@ function formatDateIndo(iso: string | null | undefined): string {
   } catch {
     return iso;
   }
-}
-
-function getReviewStatusMeta(statusEviden: string): {
-  label: string;
-  bg: string;
-  color: string;
-} {
-  if (statusEviden === 'f') {
-    return { label: 'Selesai (Disetujui)', bg: '#dcfce7', color: '#166534' };
-  }
-  if (statusEviden === 'p') {
-    return { label: 'Disetujui Pimpinan', bg: '#dcfce7', color: '#166534' };
-  }
-  if (statusEviden === 'a') {
-    return { label: 'Menunggu Pimpinan', bg: '#f3e8ff', color: '#7e22ce' };
-  }
-  if (statusEviden === 'r') {
-    return { label: 'Perlu Revisi PIC', bg: '#ffe4e6', color: '#9f1239' };
-  }
-  if (statusEviden === 't') {
-    return { label: 'Pending (Review Berikutnya)', bg: '#fef3c7', color: '#92400e' };
-  }
-  return { label: 'Menunggu Review SKI', bg: '#dbeafe', color: '#1e40af' };
 }
 
 function toEvidenceItem(item: ReviewQueueItem): EvidenceItem {
@@ -110,6 +89,7 @@ export default function ReviewsPage() {
 
   const [loading, setLoading] = useState(true);
   const [submittingBulk, setSubmittingBulk] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
@@ -216,13 +196,14 @@ export default function ReviewsPage() {
     [data.items, selectedIds],
   );
 
-  const selectedCanFinalize = useMemo(
-    () =>
-      data.items.filter(
-        (e) => selectedIds.has(e.id_eviden) && e.status_eviden === 'p',
-      ),
-    [data.items, selectedIds],
-  );
+  const selectedCanFinalize = useMemo(() => {
+    const modMap = new Map(data.moduls.map((m) => [m.id_modul, m]));
+    return data.items.filter((e) => {
+      if (!selectedIds.has(e.id_eviden) || e.status_eviden !== 'p') return false;
+      const mod = modMap.get(e.id_modul);
+      return (mod?.tahap_aktif ?? 1) >= (mod?.target_tahap ?? 1);
+    });
+  }, [data.items, data.moduls, selectedIds]);
 
   const toggleItemSelection = (id: string) => {
     setSelectedIds((prev) => {
@@ -247,56 +228,83 @@ export default function ReviewsPage() {
     });
   };
 
-  const submitBulk = async (
+  const submitBulk = (
     ids: string[],
     status: 'ok' | 'final',
     catatan: string,
     confirmText: string,
   ) => {
-    if (ids.length === 0 || !window.confirm(confirmText)) return;
-    setSubmittingBulk(true);
-    setErrorMessage('');
-    setSuccessMessage('');
-    try {
-      const res = await apiRequest<{ message: string }>('/reviews', {
-        method: 'POST',
-        body: JSON.stringify({
-          reviews: ids.map((id_eviden) => ({ id_eviden, status, catatan })),
-        }),
-      });
-      setSuccessMessage(res.message);
-      await loadQueue();
-    } catch (error: unknown) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Gagal memproses evaluasi massal.',
-      );
-    } finally {
-      setSubmittingBulk(false);
-    }
+    if (ids.length === 0) return;
+    setConfirmDialog({
+      title: status === 'final' ? 'Konfirmasi Selesai Final' : 'Konfirmasi Evaluasi Massal',
+      message: confirmText,
+      confirmLabel: status === 'final' ? 'Ya, Nyatakan Selesai' : 'Ya, Setujui & Kirim',
+      variant: 'primary',
+      onConfirm: async () => {
+        setSubmittingBulk(true);
+        setErrorMessage('');
+        setSuccessMessage('');
+        try {
+          const res = await apiRequest<{ message: string }>('/reviews', {
+            method: 'POST',
+            body: JSON.stringify({
+              reviews: ids.map((id_eviden) => ({ id_eviden, status, catatan })),
+            }),
+          });
+          setSuccessMessage(res.message);
+          setConfirmDialog(null);
+          await loadQueue();
+        } catch (error: unknown) {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Gagal memproses evaluasi massal.',
+          );
+          setConfirmDialog(null);
+        } finally {
+          setSubmittingBulk(false);
+        }
+      },
+    });
   };
 
-  const handleFinalizeModule = async (idModul: string, namaModul: string) => {
-    if (
-      !window.confirm(
-        `Pimpinan telah menyetujui berkas untuk '${namaModul}'. Nyatakan seluruh berkas dalam modul ini SELESAI?`,
-      )
-    ) {
-      return;
-    }
-    setErrorMessage('');
-    setSuccessMessage('');
-    try {
-      const res = await apiRequest<{ message: string }>(
-        `/reviews/modules/${idModul}/finalize`,
-        { method: 'POST' },
-      );
-      setSuccessMessage(res.message);
-      await loadQueue();
-    } catch (error: unknown) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Gagal menyelesaikan modul.',
-      );
-    }
+  const handleFinalizeModule = (
+    idModul: string,
+    namaModul: string,
+    tahapAktif: number,
+    targetTahap: number,
+  ) => {
+    const isNextStage = tahapAktif < targetTahap;
+    const promptMsg = isNextStage
+      ? `Pimpinan telah menyetujui berkas Tahap ${tahapAktif}/${targetTahap} untuk '${namaModul}'. Tutup Tahap ${tahapAktif} dan lanjut ke Tahap ${tahapAktif + 1} agar PIC dapat mengirim eviden tahap berikutnya?`
+      : `Pimpinan telah menyetujui seluruh berkas Tahap Final (${tahapAktif}/${targetTahap}) untuk '${namaModul}'. Nyatakan modul ini SELESAI FINAL?`;
+    setConfirmDialog({
+      title: isNextStage
+        ? `Selesaikan Tahap ${tahapAktif} & Lanjut Tahap ${tahapAktif + 1}`
+        : 'Nyatakan Modul Selesai Final',
+      message: promptMsg,
+      confirmLabel: isNextStage ? `Lanjut ke Tahap ${tahapAktif + 1}` : 'Ya, Selesai Final',
+      variant: isNextStage ? 'warning' : 'primary',
+      onConfirm: async () => {
+        setSubmittingBulk(true);
+        setErrorMessage('');
+        setSuccessMessage('');
+        try {
+          const res = await apiRequest<{ message: string }>(
+            `/reviews/modules/${idModul}/finalize`,
+            { method: 'POST' },
+          );
+          setSuccessMessage(res.message);
+          setConfirmDialog(null);
+          await loadQueue();
+        } catch (error: unknown) {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Gagal menyelesaikan modul.',
+          );
+          setConfirmDialog(null);
+        } finally {
+          setSubmittingBulk(false);
+        }
+      },
+    });
   };
 
   return (
@@ -533,8 +541,14 @@ export default function ReviewsPage() {
                       {m.nama_modul}
                     </h3>
                     <div style={{ fontSize: 12, color: '#64748b' }}>
-                      Tenggat Unggah: <b>{formatDateIndo(m.tenggat_unggah)}</b> · Putaran Review:{' '}
-                      <b>{m.review_ke ?? 1} / {m.jumlah_review ?? 1}</b>
+                      Tenggat Unggah: <b>{formatDateIndo(m.tenggat_unggah)}</b> ·{' '}
+                      <span style={{ color: '#1d4ed8', fontWeight: 700 }}>
+                        Tahap {m.tahap_aktif ?? 1} / {m.target_tahap ?? 1}
+                        {(m.tahap_aktif ?? 1) === (m.target_tahap ?? 1) && (m.target_tahap ?? 1) > 1
+                          ? ' (Final)'
+                          : ''}
+                      </span>{' '}
+                      · Putaran Review: <b>{m.review_ke ?? 1} / {m.jumlah_review ?? 1}</b>
                     </div>
                   </div>
 
@@ -586,7 +600,13 @@ export default function ReviewsPage() {
                     </thead>
                     <tbody>
                       {modItemsToShow.map((item) => {
-                        const statusMeta = getReviewStatusMeta(item.status_eviden);
+                        const statusMeta = getStageStatusMeta({
+                          statusEviden: item.status_eviden,
+                          tahapAktif: m.tahap_aktif,
+                          targetTahap: m.target_tahap,
+                          jadwalTahapan: m.jadwal_tahapan,
+                          waktuReview: item.waktu_review,
+                        });
                         return (
                           <tr key={item.id_eviden}>
                             <td>
@@ -672,6 +692,11 @@ export default function ReviewsPage() {
                               >
                                 {statusMeta.label}
                               </span>
+                              {statusMeta.detail && (
+                                <div style={{ fontSize: 11, color: '#64748b', marginTop: 3 }}>
+                                  {statusMeta.detail}
+                                </div>
+                              )}
                               {(() => {
                                 const note = classifyReviewNote(item.catatan_temuan);
                                 if (!note) return null;
@@ -703,22 +728,36 @@ export default function ReviewsPage() {
                                 >
                                   Lihat Berkas
                                 </button>
-                                {item.status_eviden === 'p' && canApproveFinal && (
-                                  <button
-                                    type="button"
-                                    className="rev-btn-quick-ok"
-                                    onClick={() =>
-                                      void submitBulk(
-                                        [item.id_eviden],
-                                        'final',
-                                        'Diselesaikan setelah persetujuan Pimpinan.',
-                                        `Nyatakan "${item.nama_file}" SELESAI?`,
-                                      )
-                                    }
-                                  >
-                                    Selesai
-                                  </button>
-                                )}
+                                {item.status_eviden === 'p' && canApproveFinal && (() => {
+                                  const tAktif = m.tahap_aktif ?? 1;
+                                  const tTarget = m.target_tahap ?? 1;
+                                  const hasNext = tAktif < tTarget;
+                                  return (
+                                    <button
+                                      type="button"
+                                      className="rev-btn-quick-ok"
+                                      onClick={() => {
+                                        if (hasNext) {
+                                          handleFinalizeModule(
+                                            m.id_modul,
+                                            m.nama_modul,
+                                            tAktif,
+                                            tTarget,
+                                          );
+                                        } else {
+                                          submitBulk(
+                                            [item.id_eviden],
+                                            'final',
+                                            'Diselesaikan setelah persetujuan Pimpinan.',
+                                            `Nyatakan "${item.nama_file}" SELESAI FINAL?`,
+                                          );
+                                        }
+                                      }}
+                                    >
+                                      {hasNext ? `Selesai Tahap ${tAktif}` : 'Selesai Final'}
+                                    </button>
+                                  );
+                                })()}
                                 {canEdit &&
                                   !['f', 'p', 'a'].includes(item.status_eviden) && (
                                     <button
@@ -746,37 +785,53 @@ export default function ReviewsPage() {
                   </table>
                 </div>
 
-                {pimApprovedModCount > 0 && canApproveFinal && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: 10,
-                      background: '#f0fdf4',
-                      border: '1px solid #bbf7d0',
-                      borderRadius: 12,
-                      padding: '12px 16px',
-                    }}
-                  >
-                    <div>
-                      <strong style={{ color: '#166534', fontSize: 13 }}>
-                        ✓ {pimApprovedModCount} Berkas Telah Disetujui Pimpinan
-                      </strong>
-                      <div style={{ color: '#15803d', fontSize: 12 }}>
-                        Silakan tekan tombol Selesai untuk mengonfirmasi status akhir modul ini.
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn sm"
-                      onClick={() => void handleFinalizeModule(m.id_modul, m.nama_modul)}
+                {pimApprovedModCount > 0 && canApproveFinal && (() => {
+                  const tahapAktif = m.tahap_aktif ?? 1;
+                  const targetTahap = m.target_tahap ?? 1;
+                  const hasNextStage = tahapAktif < targetTahap;
+                  return (
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 10,
+                        background: hasNextStage ? '#fffbeb' : '#f0fdf4',
+                        border: `1px solid ${hasNextStage ? '#fde68a' : '#bbf7d0'}`,
+                        borderRadius: 12,
+                        padding: '12px 16px',
+                      }}
                     >
-                      Selesaikan Seluruh Berkas Modul Ini (Selesai)
-                    </button>
-                  </div>
-                )}
+                      <div>
+                        <strong style={{ color: hasNextStage ? '#92400e' : '#166534', fontSize: 13 }}>
+                          ✓ {pimApprovedModCount} Berkas Tahap {tahapAktif}/{targetTahap} Telah Disetujui Pimpinan
+                        </strong>
+                        <div style={{ color: hasNextStage ? '#b45309' : '#15803d', fontSize: 12 }}>
+                          {hasNextStage
+                            ? `Tutup Tahap ${tahapAktif} untuk membuka jadwal Tahap ${tahapAktif + 1} (status menjadi Pending & seluruh berkas tetap tersimpan).`
+                            : 'Seluruh tahap penilaian telah selesai. Klik tombol di kanan untuk menyatakan modul ini Selesai Final.'}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() =>
+                          void handleFinalizeModule(
+                            m.id_modul,
+                            m.nama_modul,
+                            tahapAktif,
+                            targetTahap,
+                          )
+                        }
+                      >
+                        {hasNextStage
+                          ? `Selesaikan Tahap ${tahapAktif} & Lanjut ke Tahap ${tahapAktif + 1}`
+                          : 'Selesai Final'}
+                      </button>
+                    </div>
+                  );
+                })()}
               </div>
             );
           })}
@@ -806,6 +861,12 @@ export default function ReviewsPage() {
           onClose={() => setPreviewTarget(null)}
         />
       )}
+
+      <ConfirmModal
+        dialog={confirmDialog}
+        loading={submittingBulk}
+        onClose={() => setConfirmDialog(null)}
+      />
     </div>
   );
 }

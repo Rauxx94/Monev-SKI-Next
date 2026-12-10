@@ -10,6 +10,7 @@ import {
   type FormEvent,
 } from 'react';
 import ModuleFormPage from '@/components/modules/ModuleFormPage';
+import ConfirmModal, { type ConfirmDialogState } from '@/components/common/ConfirmModal';
 import {
   ChevronLeft,
   Download,
@@ -112,6 +113,8 @@ export default function ModulesPage() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
@@ -281,30 +284,41 @@ export default function ModulesPage() {
     }
   };
 
-  const removeModule = async (module: ModuleRecord) => {
-    if (
-      !window.confirm(
-        `Hapus modul "${module.nama_modul}" beserta indikator/jadwalnya?`,
-      )
-    ) {
-      return;
-    }
+  const [deleteTarget, setDeleteTarget] = useState<ModuleRecord | null>(null);
+  const [deletingModule, setDeletingModule] = useState(false);
+
+  const removeModule = (module: ModuleRecord) => {
+    setDeleteTarget(module);
+  };
+
+  const confirmDeleteModule = async () => {
+    if (!deleteTarget) return;
+    setDeletingModule(true);
     setErrorMessage('');
     setSuccessMessage('');
     try {
-      await apiRequest<ModuleRecord>(`/modules/${module.id_modul}`, {
-        method: 'DELETE',
-      });
-      if (selectedModule?.id_modul === module.id_modul) {
+      await apiRequest<ModuleRecord>(
+        `/modules/${deleteTarget.id_modul}?force=true`,
+        {
+          method: 'DELETE',
+        },
+      );
+      if (selectedModule?.id_modul === deleteTarget.id_modul) {
         setSelectedModule(null);
         setIndicators([]);
       }
-      setSuccessMessage('Modul pengawasan berhasil dihapus.');
+      const deletedName = deleteTarget.nama_modul;
+      setDeleteTarget(null);
+      setSuccessMessage(
+        `Modul "${deletedName}" beserta seluruh berkas dan indikatornya berhasil dihapus.`,
+      );
       await loadModules();
     } catch (error: unknown) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Gagal menghapus modul.',
       );
+    } finally {
+      setDeletingModule(false);
     }
   };
 
@@ -340,31 +354,43 @@ export default function ModulesPage() {
     }
   };
 
-  const deleteTemplate = async (idModul: string, tpl: TemplateItem) => {
-    if (!window.confirm(`Hapus template "${tpl.nama}"?`)) return;
-    setErrorMessage('');
-    setSuccessMessage('');
-    try {
-      const updated = await apiRequest<
-        Pick<ModuleRecord, 'file_referensi' | 'templates'>
-      >(
-        `/modules/${idModul}/template?file=${encodeURIComponent(tpl.file)}`,
-        { method: 'DELETE' },
-      );
-      if (selectedModule?.id_modul === idModul) {
-        setSelectedModule({
-          ...selectedModule,
-          file_referensi: updated.file_referensi,
-          templates: updated.templates,
-        });
-      }
-      setSuccessMessage('Template acuan berhasil dihapus.');
-      await loadModules();
-    } catch (error: unknown) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Gagal menghapus template.',
-      );
-    }
+  const deleteTemplate = (idModul: string, tpl: TemplateItem) => {
+    setConfirmDialog({
+      title: 'Hapus Template Acuan',
+      message: `Hapus template "${tpl.nama}"?`,
+      confirmLabel: 'Ya, Hapus',
+      variant: 'danger',
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        setErrorMessage('');
+        setSuccessMessage('');
+        try {
+          const updated = await apiRequest<
+            Pick<ModuleRecord, 'file_referensi' | 'templates'>
+          >(
+            `/modules/${idModul}/template?file=${encodeURIComponent(tpl.file)}`,
+            { method: 'DELETE' },
+          );
+          if (selectedModule?.id_modul === idModul) {
+            setSelectedModule({
+              ...selectedModule,
+              file_referensi: updated.file_referensi,
+              templates: updated.templates,
+            });
+          }
+          setSuccessMessage('Template acuan berhasil dihapus.');
+          setConfirmDialog(null);
+          await loadModules();
+        } catch (error: unknown) {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Gagal menghapus template.',
+          );
+          setConfirmDialog(null);
+        } finally {
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
   const downloadTemplate = async (
@@ -395,26 +421,32 @@ export default function ModulesPage() {
     }
   };
 
-  const clearAllIndicators = async (idModul: string) => {
-    if (
-      !window.confirm(
-        'Kosongkan seluruh butir indikator pada modul ini?',
-      )
-    ) {
-      return;
-    }
-    setErrorMessage('');
-    setSuccessMessage('');
-    try {
-      await apiRequest(`/modules/${idModul}/indicators`, { method: 'DELETE' });
-      setIndicators([]);
-      setSuccessMessage('Seluruh butir indikator berhasil dikosongkan.');
-      await loadModules();
-    } catch (error: unknown) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Gagal mengosongkan indikator.',
-      );
-    }
+  const clearAllIndicators = (idModul: string) => {
+    setConfirmDialog({
+      title: 'Kosongkan Seluruh Indikator',
+      message: 'Kosongkan seluruh butir indikator pada modul ini?',
+      confirmLabel: 'Ya, Kosongkan',
+      variant: 'danger',
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        setErrorMessage('');
+        setSuccessMessage('');
+        try {
+          await apiRequest(`/modules/${idModul}/indicators`, { method: 'DELETE' });
+          setIndicators([]);
+          setSuccessMessage('Seluruh butir indikator berhasil dikosongkan.');
+          setConfirmDialog(null);
+          await loadModules();
+        } catch (error: unknown) {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Gagal mengosongkan indikator.',
+          );
+          setConfirmDialog(null);
+        } finally {
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
   const updateIndicatorInput = (event: ChangeEvent<HTMLTextAreaElement>) => {
@@ -436,16 +468,16 @@ export default function ModulesPage() {
         body: JSON.stringify(
           indicatorEditId
             ? {
-                deskripsi_indikator: indicatorText.trim(),
-                guide_notes: indicatorNotes.trim() || null,
-                is_mandatory: indicatorMandatory,
-              }
+              deskripsi_indikator: indicatorText.trim(),
+              guide_notes: indicatorNotes.trim() || null,
+              is_mandatory: indicatorMandatory,
+            }
             : {
-                id_modul: selectedModule.id_modul,
-                deskripsi_indikator: indicatorText.trim(),
-                guide_notes: indicatorNotes.trim() || undefined,
-                is_mandatory: indicatorMandatory,
-              },
+              id_modul: selectedModule.id_modul,
+              deskripsi_indikator: indicatorText.trim(),
+              guide_notes: indicatorNotes.trim() || undefined,
+              is_mandatory: indicatorMandatory,
+            },
         ),
       });
       setIndicatorText('');
@@ -466,24 +498,36 @@ export default function ModulesPage() {
     }
   };
 
-  const removeIndicator = async (indicator: IndicatorRecord) => {
-    if (!window.confirm('Hapus butir indikator ini?')) return;
-    setErrorMessage('');
-    setSuccessMessage('');
-    try {
-      await apiRequest<IndicatorRecord>(`/indicators/${indicator.id_indikator}`, {
-        method: 'DELETE',
-      });
-      setSuccessMessage('Indikator berhasil dihapus.');
-      if (selectedModule) {
-        await loadIndicators(selectedModule.id_modul);
-        await loadModules();
-      }
-    } catch (error: unknown) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Gagal menghapus indikator.',
-      );
-    }
+  const removeIndicator = (indicator: IndicatorRecord) => {
+    setConfirmDialog({
+      title: 'Hapus Butir Indikator',
+      message: 'Hapus butir indikator ini?',
+      confirmLabel: 'Ya, Hapus',
+      variant: 'danger',
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        setErrorMessage('');
+        setSuccessMessage('');
+        try {
+          await apiRequest<IndicatorRecord>(`/indicators/${indicator.id_indikator}`, {
+            method: 'DELETE',
+          });
+          setSuccessMessage('Indikator berhasil dihapus.');
+          setConfirmDialog(null);
+          if (selectedModule) {
+            await loadIndicators(selectedModule.id_modul);
+            await loadModules();
+          }
+        } catch (error: unknown) {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Gagal menghapus indikator.',
+          );
+          setConfirmDialog(null);
+        } finally {
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
   // ==========================================================
@@ -986,6 +1030,12 @@ export default function ModulesPage() {
             onClose={() => setTemplatePreviewTarget(null)}
           />
         )}
+
+        <ConfirmModal
+          dialog={confirmDialog}
+          loading={confirmLoading}
+          onClose={() => setConfirmDialog(null)}
+        />
       </div>
     );
   }
@@ -1135,9 +1185,8 @@ export default function ModulesPage() {
                 <div className="mod-card-top">
                   <div className="mod-badge-group">
                     <span
-                      className={`mod-badge-status ${
-                        module.status_template === 'terbit' ? 'terbit' : 'draf'
-                      }`}
+                      className={`mod-badge-status ${module.status_template === 'terbit' ? 'terbit' : 'draf'
+                        }`}
                     >
                       {module.status_template === 'terbit' ? 'TERBIT' : 'DRAF'}
                     </span>
@@ -1268,9 +1317,8 @@ export default function ModulesPage() {
                       <td>{module.units?.nama_unit ?? '-'}</td>
                       <td>
                         <span
-                          className={`tag${
-                            module.status_template === 'terbit' ? ' ok' : ' warn'
-                          }`}
+                          className={`tag${module.status_template === 'terbit' ? ' ok' : ' warn'
+                            }`}
                         >
                           {module.status_template}
                         </span>
@@ -1320,6 +1368,67 @@ export default function ModulesPage() {
             </table>
           </div>
         </section>
+      )}
+
+      {deleteTarget && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true">
+          <div className="modal-card" style={{ maxWidth: 480 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 800, color: '#991b1b' }}>
+                Konfirmasi Hapus Modul
+              </h2>
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deletingModule}
+                style={{ border: 0, background: 'none', cursor: 'pointer', color: '#64748b' }}
+                aria-label="Tutup konfirmasi hapus"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <p style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 700, color: '#0f172a' }}>
+              Yakin modul &ldquo;{deleteTarget.nama_modul}&rdquo; dihapus?
+            </p>
+
+            <div
+              style={{
+                background: '#fff1f2',
+                border: '1px solid #fecdd3',
+                borderLeft: '4px solid #e11d48',
+                borderRadius: 10,
+                padding: '10px 12px',
+                fontSize: 12.5,
+                color: '#9f1239',
+                lineHeight: 1.5,
+                marginBottom: 16,
+              }}
+            >
+              <strong>Peringatan :</strong> Seluruh indikator, jadwal pengawasan, riwayat review, rekomendasi approval, serta semua file dan berkas modul yang terkait akan ikut terhapus secara permanen dan tidak dapat dikembalikan.
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button
+                type="button"
+                className="btn o"
+                disabled={deletingModule}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Tidak
+              </button>
+              <button
+                type="button"
+                className="btn danger"
+                disabled={deletingModule}
+                onClick={() => void confirmDeleteModule()}
+              >
+                <Trash2 size={14} />
+                {deletingModule ? 'Menghapus...' : 'Ya, Hapus Modul'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

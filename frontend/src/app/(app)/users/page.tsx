@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ChevronLeft, Plus, Search } from 'lucide-react';
 import { useAppProfile } from '@/components/layout/AppShell';
+import ConfirmModal, { type ConfirmDialogState } from '@/components/common/ConfirmModal';
 import { apiRequest } from '@/lib/api';
 
 interface UserListItem {
@@ -48,6 +49,8 @@ export default function UsersPage() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
@@ -185,21 +188,33 @@ export default function UsersPage() {
     }
   };
 
-  const handleDeleteUser = async (u: UserListItem) => {
-    if (!window.confirm(`Hapus / nonaktifkan akun "${u.nama_lengkap}"?`)) return;
-    setErrorMessage('');
-    setSuccessMessage('');
-    try {
-      const res = await apiRequest<{ message: string }>(`/users/${u.id_user}`, {
-        method: 'DELETE',
-      });
-      setSuccessMessage(res.message);
-      await loadUsers();
-    } catch (error: unknown) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Gagal menghapus akun.',
-      );
-    }
+  const handleDeleteUser = (u: UserListItem) => {
+    setConfirmDialog({
+      title: 'Hapus / Nonaktifkan Akun',
+      message: `Hapus / nonaktifkan akun "${u.nama_lengkap}"?`,
+      confirmLabel: 'Ya, Hapus',
+      variant: 'danger',
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        setErrorMessage('');
+        setSuccessMessage('');
+        try {
+          const res = await apiRequest<{ message: string }>(`/users/${u.id_user}`, {
+            method: 'DELETE',
+          });
+          setSuccessMessage(res.message);
+          setConfirmDialog(null);
+          await loadUsers();
+        } catch (error: unknown) {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Gagal menghapus akun.',
+          );
+          setConfirmDialog(null);
+        } finally {
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
   if (subView === 'add' || subView === 'edit') {
@@ -435,6 +450,12 @@ export default function UsersPage() {
           </div>
         )}
       </section>
+
+      <ConfirmModal
+        dialog={confirmDialog}
+        loading={confirmLoading}
+        onClose={() => setConfirmDialog(null)}
+      />
     </div>
   );
 }

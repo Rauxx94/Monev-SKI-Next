@@ -106,20 +106,25 @@ export class DashboardService {
       }
     }
     const latestEvidens = Array.from(latestByPair.values());
-    const evByIndicator = new Map(
-      latestEvidens.map((ev) => [ev.id_indikator, ev]),
-    );
 
     const totalIndicators = moduls.reduce(
       (sum, m) => sum + m.indikators.length,
       0,
     );
     const fulfilledIndicators = moduls.reduce((sum, m) => {
+      const schId = m.jadwal_moduls[0]?.id_jadwal;
       return (
         sum +
         m.indikators.filter((ind) => {
-          const ev = evByIndicator.get(ind.id_indikator);
-          return ev && ev.status_eviden !== 'n' && ev.status_eviden !== 'r';
+          const ev = schId
+            ? latestByPair.get(`${schId}::${ind.id_indikator}`)
+            : undefined;
+          return (
+            ev &&
+            ev.status_eviden !== 'n' &&
+            ev.status_eviden !== 'r' &&
+            ev.status_eviden !== 't'
+          );
         }).length
       );
     }, 0);
@@ -143,8 +148,13 @@ export class DashboardService {
       const sch = m.jadwal_moduls[0] ?? null;
       const total = m.indikators.length;
       const done = m.indikators.filter((ind) => {
-        const ev = evByIndicator.get(ind.id_indikator);
-        return ev && ev.status_eviden !== 'n' && ev.status_eviden !== 'r';
+        const ev = sch ? latestByPair.get(`${sch.id_jadwal}::${ind.id_indikator}`) : undefined;
+        return (
+          ev &&
+          ev.status_eviden !== 'n' &&
+          ev.status_eviden !== 'r' &&
+          ev.status_eviden !== 't'
+        );
       }).length;
       const pct = total > 0 ? Math.round((done / total) * 100) : 0;
 

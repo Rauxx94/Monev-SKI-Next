@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
+import ConfirmModal, { type ConfirmDialogState } from '@/components/common/ConfirmModal';
 import { useAppProfile } from '@/components/layout/AppShell';
 import { apiRequest } from '@/lib/api';
 import type { UnitRecord } from '@/types/master-data';
@@ -15,6 +16,8 @@ export default function UnitsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
@@ -83,19 +86,31 @@ export default function UnitsPage() {
     }
   };
 
-  const remove = async (unit: UnitRecord) => {
-    if (!window.confirm(`Hapus unit kerja "${unit.nama_unit}"?`)) return;
-    setErrorMessage('');
-    setSuccessMessage('');
-    try {
-      await apiRequest<UnitRecord>(`/units/${unit.id_unit}`, { method: 'DELETE' });
-      setSuccessMessage('Unit kerja berhasil dihapus.');
-      await loadUnits();
-    } catch (error: unknown) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Gagal menghapus unit kerja.',
-      );
-    }
+  const remove = (unit: UnitRecord) => {
+    setConfirmDialog({
+      title: 'Hapus Unit Kerja',
+      message: `Hapus unit kerja "${unit.nama_unit}"?`,
+      confirmLabel: 'Ya, Hapus',
+      variant: 'danger',
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        setErrorMessage('');
+        setSuccessMessage('');
+        try {
+          await apiRequest<UnitRecord>(`/units/${unit.id_unit}`, { method: 'DELETE' });
+          setSuccessMessage('Unit kerja berhasil dihapus.');
+          setConfirmDialog(null);
+          await loadUnits();
+        } catch (error: unknown) {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Gagal menghapus unit kerja.',
+          );
+          setConfirmDialog(null);
+        } finally {
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
   return (
@@ -207,6 +222,12 @@ export default function UnitsPage() {
           </div>
         )}
       </section>
+
+      <ConfirmModal
+        dialog={confirmDialog}
+        loading={confirmLoading}
+        onClose={() => setConfirmDialog(null)}
+      />
     </div>
   );
 }

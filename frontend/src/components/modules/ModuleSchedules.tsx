@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { LockKeyhole, Pencil, Plus, Trash2, UnlockKeyhole, X } from 'lucide-react';
 import ScheduleFields, { EMPTY_SCHEDULE } from './ScheduleFields';
+import type { OccupiedDateRange } from '@/components/schedules/LargeDatePicker';
 import { useAppProfile } from '@/components/layout/AppShell';
+import ConfirmModal, { type ConfirmDialogState } from '@/components/common/ConfirmModal';
 import { apiRequest } from '@/lib/api';
 import type {
   PeriodRecord,
@@ -41,6 +43,8 @@ export default function ModuleSchedules({ moduleId }: { moduleId: string }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [now, setNow] = useState(0);
@@ -99,18 +103,37 @@ export default function ModuleSchedules({ moduleId }: { moduleId: string }) {
 
   const edit = (schedule: ScheduleRecord) => {
     setEditingId(schedule.id_jadwal);
+    const targetTahap = schedule.target_tahap ?? 1;
+    const stages =
+      Array.isArray(schedule.jadwal_tahapan) && schedule.jadwal_tahapan.length > 0
+        ? schedule.jadwal_tahapan
+        : [
+            {
+              tahap: 1,
+              mulai_penilaian: toWibInput(schedule.mulai_penilaian),
+              tenggat_unggah: toWibInput(schedule.tenggat_unggah),
+            },
+          ];
     setForm({
       id_periode: schedule.id_periode,
       tenggat_unggah: toWibInput(schedule.tenggat_unggah),
       mulai_penilaian: toWibInput(schedule.mulai_penilaian),
+      target_tahap: targetTahap,
+      tahap_aktif: schedule.tahap_aktif ?? 1,
+      jadwal_tahapan: stages,
     });
     setSuccessMessage('');
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!form.tenggat_unggah || !form.mulai_penilaian) {
-      setErrorMessage('Tanggal tenggat unggah dan mulai penilaian wajib dipilih.');
+    const stages = form.jadwal_tahapan ?? [];
+    const targetTahap = Math.max(1, form.target_tahap ?? 1);
+    const incompleteStage =
+      targetTahap > 1 &&
+      stages.some((s) => !s.mulai_penilaian || !s.tenggat_unggah);
+    if (!form.tenggat_unggah || !form.mulai_penilaian || incompleteStage) {
+      setErrorMessage('Tanggal mulai penilaian dan tenggat unggah seluruh tahap wajib diisi.');
       return;
     }
     setSaving(true);
@@ -158,21 +181,33 @@ export default function ModuleSchedules({ moduleId }: { moduleId: string }) {
     }
   };
 
-  const remove = async (schedule: ScheduleRecord) => {
-    if (!window.confirm(`Hapus jadwal "${schedule.moduls.nama_modul}"?`)) return;
-    setErrorMessage('');
-    setSuccessMessage('');
-    try {
-      await apiRequest<ScheduleRecord>(`/schedules/${schedule.id_jadwal}`, {
-        method: 'DELETE',
-      });
-      setSuccessMessage('Jadwal modul berhasil dihapus.');
-      await loadData();
-    } catch (error: unknown) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Gagal menghapus jadwal.',
-      );
-    }
+  const remove = (schedule: ScheduleRecord) => {
+    setConfirmDialog({
+      title: 'Hapus Jadwal Modul',
+      message: `Hapus jadwal "${schedule.moduls.nama_modul}"?`,
+      confirmLabel: 'Ya, Hapus',
+      variant: 'danger',
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        setErrorMessage('');
+        setSuccessMessage('');
+        try {
+          await apiRequest<ScheduleRecord>(`/schedules/${schedule.id_jadwal}`, {
+            method: 'DELETE',
+          });
+          setSuccessMessage('Jadwal modul berhasil dihapus.');
+          setConfirmDialog(null);
+          await loadData();
+        } catch (error: unknown) {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Gagal menghapus jadwal.',
+          );
+          setConfirmDialog(null);
+        } finally {
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
   return (
@@ -191,7 +226,44 @@ export default function ModuleSchedules({ moduleId }: { moduleId: string }) {
             </p>
           ) : (
             <form className="form-grid" onSubmit={submit}>
-              <ScheduleFields form={form} periods={periods} onChange={setForm} />
+              {(() => {
+                const otherSchedules = schedules.filter((s) => s.id_jadwal !== editingId);
+                const usedPeriodIds = otherSchedules.map((s) => s.id_periode);
+                const occupiedRanges: OccupiedDateRange[] = [];
+                for (const s of otherSchedules) {
+                  const stageList =
+                    Array.isArray(s.jadwal_tahapan) && s.jadwal_tahapan.length > 0
+                      ? s.jadwal_tahapan
+                      : [
+                          {
+                            tahap: 1,
+                            mulai_penilaian: toWibInput(s.mulai_penilaian),
+                            tenggat_unggah: toWibInput(s.tenggat_unggah),
+                          },
+                        ];
+                  for (const st of stageList) {
+                    const start = st.mulai_penilaian.slice(0, 10);
+                    const end = st.tenggat_unggah.slice(0, 10);
+                    if (start && end) {
+                      occupiedRanges.push({
+                        start,
+                        end,
+                        label: `Terjadwal: ${s.periodes.nama_periode} (Tahap ${st.tahap})`,
+                      });
+                    }
+                  }
+                }
+                return (
+                  <ScheduleFields
+                    key={editingId ?? 'new'}
+                    form={form}
+                    periods={periods}
+                    onChange={setForm}
+                    occupiedRanges={occupiedRanges}
+                    usedPeriodIds={usedPeriodIds}
+                  />
+                );
+              })()}
               <div className="flex flex-wrap gap-2">
                 <button
                   className="btn"
@@ -228,6 +300,7 @@ export default function ModuleSchedules({ moduleId }: { moduleId: string }) {
                 <tr>
                   <th>Modul / Unit PIC</th>
                   <th>Periode</th>
+                  <th>Tahap</th>
                   <th>Tenggat Unggah</th>
                   <th>Mulai Penilaian</th>
                   <th>Status</th>
@@ -251,6 +324,11 @@ export default function ModuleSchedules({ moduleId }: { moduleId: string }) {
                         <small className="block text-slate-500">
                           {schedule.periodes.siklus} {schedule.periodes.tahun}
                         </small>
+                      </td>
+                      <td>
+                        <span className="tag ok">
+                          Tahap {schedule.tahap_aktif ?? 1} / {schedule.target_tahap ?? 1}
+                        </span>
                       </td>
                       <td>{formatWib(schedule.tenggat_unggah)}</td>
                       <td>{formatWib(schedule.mulai_penilaian)}</td>
@@ -301,6 +379,12 @@ export default function ModuleSchedules({ moduleId }: { moduleId: string }) {
           </div>
         )}
       </section>
+
+      <ConfirmModal
+        dialog={confirmDialog}
+        loading={confirmLoading}
+        onClose={() => setConfirmDialog(null)}
+      />
     </div>
   );
 }

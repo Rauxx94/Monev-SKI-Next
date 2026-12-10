@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FileText, Search } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
+import ConfirmModal, { type ConfirmDialogState } from '@/components/common/ConfirmModal';
 import { useAppProfile } from '@/components/layout/AppShell';
 import LeaderDecisionModal from '@/components/approvals/LeaderDecisionModal';
 import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
 import { apiRequest } from '@/lib/api';
 import { classifyReviewNote } from '@/lib/review-notes';
+import { getStageStatusMeta } from '@/lib/stage-status';
 import type {
   ApprovalQueueItem,
   LeaderQueueResponse,
@@ -68,6 +70,7 @@ export default function ApprovalsPage() {
 
   const [loading, setLoading] = useState(true);
   const [submittingBulk, setSubmittingBulk] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
@@ -177,65 +180,71 @@ export default function ApprovalsPage() {
     return Array.from(groups.values());
   }, [filteredItems, data.recommendations]);
 
-  const handleBulkApproveModule = async (
+  const handleBulkApproveModule = (
     moduleName: string,
     moduleItems: ApprovalQueueItem[],
   ) => {
     const ids = moduleItems.map((e) => e.id_eviden);
-    if (
-      ids.length === 0 ||
-      !window.confirm(
-        `Setujui ${ids.length} berkas pada modul "${moduleName}" dan kembalikan ke SKI untuk penyelesaian akhir?`,
-      )
-    ) {
-      return;
-    }
-    setSubmittingBulk(true);
-    setErrorMessage('');
-    setSuccessMessage('');
-    try {
-      const res = await apiRequest<{ message: string }>('/approvals/leader/bulk', {
-        method: 'POST',
-        body: JSON.stringify({ ids }),
-      });
-      setSuccessMessage(res.message);
-      await loadQueue();
-    } catch (error: unknown) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Gagal menyetujui berkas modul.',
-      );
-    } finally {
-      setSubmittingBulk(false);
-    }
+    if (ids.length === 0) return;
+    setConfirmDialog({
+      title: 'Setujui Berkas Modul',
+      message: `Setujui ${ids.length} berkas pada modul "${moduleName}" dan kembalikan ke SKI untuk penyelesaian tahap?`,
+      confirmLabel: `Ya, Setujui (${ids.length})`,
+      variant: 'primary',
+      onConfirm: async () => {
+        setSubmittingBulk(true);
+        setErrorMessage('');
+        setSuccessMessage('');
+        try {
+          const res = await apiRequest<{ message: string }>('/approvals/leader/bulk', {
+            method: 'POST',
+            body: JSON.stringify({ ids }),
+          });
+          setSuccessMessage(res.message);
+          setConfirmDialog(null);
+          await loadQueue();
+        } catch (error: unknown) {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Gagal menyetujui berkas modul.',
+          );
+          setConfirmDialog(null);
+        } finally {
+          setSubmittingBulk(false);
+        }
+      },
+    });
   };
 
-  const handleBulkApproveAll = async () => {
+  const handleBulkApproveAll = () => {
     const ids = counts.pending.map((e) => e.id_eviden);
-    if (
-      ids.length === 0 ||
-      !window.confirm(
-        `Setujui seluruh ${ids.length} berkas yang menunggu dan kembalikan ke SKI untuk penyelesaian akhir?`,
-      )
-    ) {
-      return;
-    }
-    setSubmittingBulk(true);
-    setErrorMessage('');
-    setSuccessMessage('');
-    try {
-      const res = await apiRequest<{ message: string }>('/approvals/leader/bulk', {
-        method: 'POST',
-        body: JSON.stringify({ ids }),
-      });
-      setSuccessMessage(res.message);
-      await loadQueue();
-    } catch (error: unknown) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Gagal menyetujui berkas massal.',
-      );
-    } finally {
-      setSubmittingBulk(false);
-    }
+    if (ids.length === 0) return;
+    setConfirmDialog({
+      title: 'Setujui Seluruh Berkas',
+      message: `Setujui seluruh ${ids.length} berkas yang menunggu dan kembalikan ke SKI untuk penyelesaian tahap?`,
+      confirmLabel: `Ya, Setujui Semua (${ids.length})`,
+      variant: 'primary',
+      onConfirm: async () => {
+        setSubmittingBulk(true);
+        setErrorMessage('');
+        setSuccessMessage('');
+        try {
+          const res = await apiRequest<{ message: string }>('/approvals/leader/bulk', {
+            method: 'POST',
+            body: JSON.stringify({ ids }),
+          });
+          setSuccessMessage(res.message);
+          setConfirmDialog(null);
+          await loadQueue();
+        } catch (error: unknown) {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Gagal menyetujui berkas massal.',
+          );
+          setConfirmDialog(null);
+        } finally {
+          setSubmittingBulk(false);
+        }
+      },
+    });
   };
 
   return (
@@ -346,31 +355,13 @@ export default function ApprovalsPage() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {groupedByModule.map((group) => {
-              const statusLabel =
-                activeTab === 'pending'
-                  ? 'Menunggu Approval'
-                  : activeTab === 'approved'
-                    ? 'Disetujui'
-                    : 'Perlu Revisi PIC';
-              const statusColor =
-                activeTab === 'pending'
-                  ? '#b45309'
-                  : activeTab === 'approved'
-                    ? '#15803d'
-                    : '#be123c';
-              const statusBg =
-                activeTab === 'pending'
-                  ? '#fffbeb'
-                  : activeTab === 'approved'
-                    ? '#f0fdf4'
-                    : '#fff1f2';
-              const statusBorder =
-                activeTab === 'pending'
-                  ? '#fde68a'
-                  : activeTab === 'approved'
-                    ? '#bbf7d0'
-                    : '#fecdd3';
-
+              const firstItem = group.items[0];
+              const groupMeta = getStageStatusMeta({
+                statusEviden: firstItem?.status_eviden,
+                tahapAktif: firstItem?.tahap_aktif,
+                targetTahap: firstItem?.target_tahap,
+                jadwalTahapan: firstItem?.jadwal_tahapan,
+              });
               return (
                 <section
                   key={group.id_modul}
@@ -400,10 +391,24 @@ export default function ApprovalsPage() {
                         </h2>
                         <span className="tag">{group.nama_unit}</span>
                         <span
+                          className="tag"
                           style={{
-                            border: `1px solid ${statusBorder}`,
-                            background: statusBg,
-                            color: statusColor,
+                            background: '#eff6ff',
+                            color: '#1d4ed8',
+                            borderColor: '#bfdbfe',
+                          }}
+                        >
+                          Tahap {group.items[0]?.tahap_aktif ?? 1} / {group.items[0]?.target_tahap ?? 1}
+                          {(group.items[0]?.tahap_aktif ?? 1) === (group.items[0]?.target_tahap ?? 1) &&
+                          (group.items[0]?.target_tahap ?? 1) > 1
+                            ? ' (Final)'
+                            : ''}
+                        </span>
+                        <span
+                          style={{
+                            border: `1px solid ${groupMeta.border}`,
+                            background: groupMeta.bg,
+                            color: groupMeta.color,
                             borderRadius: 99,
                             padding: '2px 9px',
                             fontSize: 11,
@@ -433,7 +438,14 @@ export default function ApprovalsPage() {
                   </div>
 
                   <div style={{ padding: '0 16px' }}>
-                    {group.items.map((item, idx) => (
+                    {group.items.map((item, idx) => {
+                      const itemMeta = getStageStatusMeta({
+                        statusEviden: item.status_eviden,
+                        tahapAktif: item.tahap_aktif,
+                        targetTahap: item.target_tahap,
+                        jadwalTahapan: item.jadwal_tahapan,
+                      });
+                      return (
                       <article
                         key={item.id_eviden}
                         style={{
@@ -468,17 +480,22 @@ export default function ApprovalsPage() {
                             </strong>
                             <span
                               style={{
-                                border: `1px solid ${statusBorder}`,
-                                background: statusBg,
-                                color: statusColor,
+                                border: `1px solid ${itemMeta.border}`,
+                                background: itemMeta.bg,
+                                color: itemMeta.color,
                                 borderRadius: 6,
                                 padding: '2px 8px',
                                 fontSize: 10.5,
                                 fontWeight: 700,
                               }}
                             >
-                              {statusLabel}
+                              {itemMeta.label}
                             </span>
+                            {itemMeta.detail && (
+                              <span style={{ fontSize: 11, color: '#64748b' }}>
+                                ({itemMeta.detail})
+                              </span>
+                            )}
                           </div>
 
                           <div
@@ -548,7 +565,8 @@ export default function ApprovalsPage() {
                           )}
                         </div>
                       </article>
-                    ))}
+                      );
+                    })}
                   </div>
                 </section>
               );
@@ -579,6 +597,12 @@ export default function ApprovalsPage() {
           onClose={() => setPreviewTarget(null)}
         />
       )}
+
+      <ConfirmModal
+        dialog={confirmDialog}
+        loading={submittingBulk}
+        onClose={() => setConfirmDialog(null)}
+      />
     </div>
   );
 }

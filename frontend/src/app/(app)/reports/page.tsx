@@ -18,6 +18,11 @@ interface ReportModuleRow {
   is_waiting_pimpinan: boolean;
   poin_rekomendasi: string | null;
   keputusan_pimpinan: string | null;
+  schedules?: Array<{
+    id_jadwal: string;
+    nama_periode: string;
+    tahun: number;
+  }>;
 }
 
 interface ReportSummaryModalData {
@@ -251,6 +256,7 @@ function buildOfficialReportHtml(
 export default function ReportsPage() {
   const canDownload = Boolean(useAppProfile()?.permissions.exp.can_download);
   const [modules, setModules] = useState<ReportModuleRow[]>([]);
+  const [selectedJadwalMap, setSelectedJadwalMap] = useState<Record<string, string>>({});
   const [tab, setTab] = useState<'all' | 'ready' | 'empty'>('all');
   const [previewDoc, setPreviewDoc] = useState<{
     title: string;
@@ -295,9 +301,11 @@ export default function ReportsPage() {
 
   const handleOpenReport = async (mod: ReportModuleRow, previewOnly: boolean) => {
     setErrorMessage('');
+    const jadwalId = selectedJadwalMap[mod.id_modul] ?? mod.schedules?.[0]?.id_jadwal;
+    const qs = jadwalId ? `?id_jadwal=${encodeURIComponent(jadwalId)}` : '';
     try {
       const data = await apiRequest<ReportSummaryModalData>(
-        `/reports/modules/${mod.id_modul}/summary`,
+        `/reports/modules/${mod.id_modul}/summary${qs}`,
       );
       const printHtml = buildOfficialReportHtml(data, mod.is_approved, false);
       if (previewOnly) {
@@ -325,9 +333,11 @@ export default function ReportsPage() {
 
   const handleDownloadCsv = async (mod: ReportModuleRow) => {
     setErrorMessage('');
+    const jadwalId = selectedJadwalMap[mod.id_modul] ?? mod.schedules?.[0]?.id_jadwal;
+    const qs = jadwalId ? `?id_jadwal=${encodeURIComponent(jadwalId)}` : '';
     try {
       const token = localStorage.getItem('monev_token');
-      const res = await fetch(`${API_BASE_URL}/reports/modules/${mod.id_modul}/csv`, {
+      const res = await fetch(`${API_BASE_URL}/reports/modules/${mod.id_modul}/csv${qs}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) throw new Error('Gagal mengekspor CSV.');
@@ -461,7 +471,34 @@ export default function ReportsPage() {
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         {m.evidence_count > 0 ? (
-                          <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                          <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center' }}>
+                            {m.schedules && m.schedules.length > 1 && (
+                              <select
+                                aria-label={`Pilih periode laporan ${m.nama_modul}`}
+                                value={selectedJadwalMap[m.id_modul] ?? m.schedules[0]?.id_jadwal ?? ''}
+                                onChange={(e) =>
+                                  setSelectedJadwalMap((prev) => ({
+                                    ...prev,
+                                    [m.id_modul]: e.target.value,
+                                  }))
+                                }
+                                style={{
+                                  height: 30,
+                                  padding: '0 8px',
+                                  borderRadius: 8,
+                                  border: '1px solid #cbd5e1',
+                                  fontSize: 12,
+                                  background: '#fff',
+                                  color: '#0f172a',
+                                }}
+                              >
+                                {m.schedules.map((sch) => (
+                                  <option key={sch.id_jadwal} value={sch.id_jadwal}>
+                                    {sch.nama_periode} {sch.tahun}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
                             <button
                               type="button"
                               className="btn o sm"

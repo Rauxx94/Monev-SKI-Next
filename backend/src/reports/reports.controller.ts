@@ -3,6 +3,7 @@ import {
   Get,
   NotFoundException,
   Param,
+  Query,
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -25,9 +26,12 @@ export class ReportsController {
       include: {
         units: { select: { nama_unit: true } },
         indikators: { orderBy: { nomor_urut: 'asc' } },
+        jadwal_moduls: {
+          include: { periodes: true },
+          orderBy: { tenggat_unggah: 'desc' },
+        },
         rekomendasi_approvals: {
           orderBy: { id_rekomendasi: 'desc' },
-          take: 1,
         },
       },
       orderBy: { nama_modul: 'asc' },
@@ -35,7 +39,7 @@ export class ReportsController {
 
     const evidens = await this.prisma.evidens.findMany({
       where: { status_eviden: { not: 'n' } },
-      orderBy: [{ versi: 'desc' }, { waktu_unggah: 'desc' }],
+      orderBy: [{ waktu_unggah: 'desc' }, { versi: 'desc' }],
     });
 
     const latestByPair = new Map<string, (typeof evidens)[number]>();
@@ -47,8 +51,18 @@ export class ReportsController {
 
     return moduls.map((m) => {
       const indIds = new Set(m.indikators.map((i) => i.id_indikator));
-      const mEvs = latestList.filter((e) => indIds.has(e.id_indikator));
-      const rec = m.rekomendasi_approvals[0] ?? null;
+      const activeSchedule = m.jadwal_moduls[0] ?? null;
+      const mEvs = activeSchedule
+        ? latestList.filter(
+            (e) => e.id_jadwal === activeSchedule.id_jadwal && indIds.has(e.id_indikator),
+          )
+        : latestList.filter((e) => indIds.has(e.id_indikator));
+      const rec =
+        (activeSchedule
+          ? m.rekomendasi_approvals.find(
+              (r) => r.id_jadwal === activeSchedule.id_jadwal,
+            )
+          : m.rekomendasi_approvals[0]) ?? null;
       const isApproved =
         rec?.keputusan_pimpinan === 'Disetujui' ||
         (m.indikators.length > 0 &&
@@ -68,18 +82,30 @@ export class ReportsController {
         is_waiting_pimpinan: isWaitingPim,
         poin_rekomendasi: rec?.poin_rekomendasi ?? null,
         keputusan_pimpinan: rec?.keputusan_pimpinan ?? null,
+        schedules: m.jadwal_moduls.map((j) => ({
+          id_jadwal: j.id_jadwal,
+          nama_periode: j.periodes.nama_periode,
+          tahun: j.periodes.tahun,
+        })),
       };
     });
   }
 
   @Get('modules/:id/summary')
   @RequirePermission('exp', 'can_view')
-  async getModuleSummary(@Param('id') id: string) {
+  async getModuleSummary(
+    @Param('id') id: string,
+    @Query('id_jadwal') idJadwal?: string,
+  ) {
     const modul = await this.prisma.moduls.findUnique({
       where: { id_modul: id },
       include: {
         units: { select: { nama_unit: true } },
         indikators: { orderBy: { nomor_urut: 'asc' } },
+        jadwal_moduls: {
+          include: { periodes: true },
+          orderBy: { tenggat_unggah: 'desc' },
+        },
         rekomendasi_approvals: {
           include: {
             users_rekomendasi_approvals_id_ketua_skiTousers: {
@@ -90,7 +116,6 @@ export class ReportsController {
             },
           },
           orderBy: { id_rekomendasi: 'desc' },
-          take: 1,
         },
       },
     });
@@ -98,8 +123,17 @@ export class ReportsController {
       throw new NotFoundException('Modul pengawasan tidak ditemukan.');
     }
 
+    const targetSchedule =
+      (idJadwal
+        ? modul.jadwal_moduls.find((j) => j.id_jadwal === idJadwal)
+        : modul.jadwal_moduls[0]) ?? null;
+
     const evidens = await this.prisma.evidens.findMany({
-      where: { indikators: { id_modul: id }, status_eviden: { not: 'n' } },
+      where: {
+        indikators: { id_modul: id },
+        ...(targetSchedule ? { id_jadwal: targetSchedule.id_jadwal } : {}),
+        status_eviden: { not: 'n' },
+      },
       include: {
         users: { select: { nama_lengkap: true } },
         reviews: {
@@ -108,7 +142,7 @@ export class ReportsController {
           take: 1,
         },
       },
-      orderBy: [{ versi: 'desc' }, { waktu_unggah: 'desc' }],
+      orderBy: [{ waktu_unggah: 'desc' }, { versi: 'desc' }],
     });
 
     const evByInd = new Map<string, (typeof evidens)[number]>();
@@ -116,12 +150,19 @@ export class ReportsController {
       if (!evByInd.has(ev.id_indikator)) evByInd.set(ev.id_indikator, ev);
     }
 
-    const rec = modul.rekomendasi_approvals[0] ?? null;
+    const rec =
+      (targetSchedule
+        ? modul.rekomendasi_approvals.find(
+            (r) => r.id_jadwal === targetSchedule.id_jadwal,
+          )
+        : modul.rekomendasi_approvals[0]) ?? null;
 
     return {
       id_modul: modul.id_modul,
       nama_modul: modul.nama_modul,
       nama_unit: modul.units.nama_unit,
+      nama_periode: targetSchedule?.periodes.nama_periode ?? null,
+      id_jadwal: targetSchedule?.id_jadwal ?? null,
       rekomendasi: rec
         ? {
             poin_rekomendasi: rec.poin_rekomendasi,
@@ -154,8 +195,12 @@ export class ReportsController {
 
   @Get('modules/:id/csv')
   @RequirePermission('exp', 'can_download')
-  async exportModuleCsv(@Param('id') id: string, @Res() response: Response) {
-    const summary = await this.getModuleSummary(id);
+  async exportModuleCsv(
+    @Param('id') id: string,
+    @Query('id_jadwal') idJadwal: string | undefined,
+    @Res() response: Response,
+  ) {
+    const summary = await this.getModuleSummary(id, idJadwal);
     const header = [
       'No',
       'Modul',

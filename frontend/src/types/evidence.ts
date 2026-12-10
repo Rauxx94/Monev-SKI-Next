@@ -1,4 +1,8 @@
-import type { IndicatorRecord, TemplateItem } from './master-data';
+import type {
+  IndicatorRecord,
+  ScheduleStageItem,
+  TemplateItem,
+} from './master-data';
 
 export interface EvidenceItem {
   id_eviden: string;
@@ -31,6 +35,14 @@ export interface EvidenceScheduleSummary {
   nama_periode: string;
   siklus: string;
   tahun: number;
+  target_tahap?: number;
+  tahap_aktif?: number;
+  jadwal_tahapan?: ScheduleStageItem[] | null;
+  filled_count?: number;
+  final_count?: number;
+  total_indikator?: number;
+  pct?: number;
+  is_completed?: boolean;
 }
 
 export interface EvidenceRecommendation {
@@ -80,6 +92,7 @@ export interface EvidenceModuleDetail {
     module_type: string | null;
   };
   schedule: EvidenceScheduleSummary;
+  schedules?: EvidenceScheduleSummary[];
   indikators: IndicatorRecord[];
   evidens: EvidenceItem[];
   versions_by_indicator: Record<string, EvidenceItem[]>;

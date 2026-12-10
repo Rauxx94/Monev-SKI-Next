@@ -3,11 +3,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 
+export interface OccupiedDateRange {
+  start: string;
+  end: string;
+  label: string;
+}
+
 interface LargeDatePickerProps {
   id: string;
   value: string;
   onChange: (nextValue: string) => void;
   placeholder?: string;
+  occupiedRanges?: OccupiedDateRange[];
 }
 
 const MONTH_NAMES = [
@@ -54,6 +61,7 @@ export default function LargeDatePicker({
   value,
   onChange,
   placeholder = 'Pilih tanggal...',
+  occupiedRanges = [],
 }: LargeDatePickerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -250,10 +258,14 @@ export default function LargeDatePicker({
               }
               const isSelected = cell.dateStr === value;
               const isToday = cell.dateStr === todayStr;
+              const occupied = occupiedRanges.find(
+                (r) => r.start && r.end && cell.dateStr >= r.start && cell.dateStr <= r.end,
+              );
               return (
                 <button
                   key={cell.dateStr}
                   type="button"
+                  title={occupied ? occupied.label : undefined}
                   onClick={() => {
                     onChange(cell.dateStr);
                     setOpen(false);
@@ -261,11 +273,28 @@ export default function LargeDatePicker({
                   style={{
                     height: 42,
                     borderRadius: 10,
-                    border: isToday && !isSelected ? '1.5px solid #0d9488' : '1px solid transparent',
-                    background: isSelected ? '#006a55' : isToday ? '#f0fdfa' : 'transparent',
-                    color: isSelected ? '#ffffff' : isToday ? '#006a55' : '#1e293b',
+                    border:
+                      isToday && !isSelected
+                        ? '1.5px solid #0d9488'
+                        : occupied && !isSelected
+                          ? '1px solid #86efac'
+                          : '1px solid transparent',
+                    background: isSelected
+                      ? '#006a55'
+                      : occupied
+                        ? '#dcfce7'
+                        : isToday
+                          ? '#f0fdfa'
+                          : 'transparent',
+                    color: isSelected
+                      ? '#ffffff'
+                      : occupied
+                        ? '#166534'
+                        : isToday
+                          ? '#006a55'
+                          : '#1e293b',
                     fontSize: 14.5,
-                    fontWeight: isSelected || isToday ? 800 : 600,
+                    fontWeight: isSelected || isToday || occupied ? 800 : 600,
                     cursor: 'pointer',
                     display: 'grid',
                     placeItems: 'center',
@@ -277,9 +306,35 @@ export default function LargeDatePicker({
             })}
           </div>
 
+          {occupiedRanges.length > 0 && (
+            <div
+              style={{
+                marginTop: 10,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 11.5,
+                color: '#166534',
+                fontWeight: 600,
+              }}
+            >
+              <span
+                style={{
+                  width: 12,
+                  height: 12,
+                  borderRadius: 4,
+                  background: '#dcfce7',
+                  border: '1px solid #86efac',
+                  display: 'inline-block',
+                }}
+              />
+              Hijau = sudah ada jadwal penilaian modul
+            </div>
+          )}
+
           <div
             style={{
-              marginTop: 14,
+              marginTop: 10,
               paddingTop: 10,
               borderTop: '1px solid #f1f5f9',
               display: 'flex',

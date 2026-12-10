@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
+import ConfirmModal, { type ConfirmDialogState } from '@/components/common/ConfirmModal';
 import { useAppProfile } from '@/components/layout/AppShell';
 import { apiRequest } from '@/lib/api';
 import type { PeriodRecord } from '@/types/master-data';
@@ -25,6 +26,8 @@ export default function PeriodsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
@@ -125,21 +128,33 @@ export default function PeriodsPage() {
     }
   };
 
-  const remove = async (period: PeriodRecord) => {
-    if (!window.confirm(`Hapus periode "${period.nama_periode}"?`)) return;
-    setErrorMessage('');
-    setSuccessMessage('');
-    try {
-      await apiRequest<PeriodRecord>(`/periods/${period.id_periode}`, {
-        method: 'DELETE',
-      });
-      setSuccessMessage('Periode pengawasan berhasil dihapus.');
-      await loadPeriods();
-    } catch (error: unknown) {
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Gagal menghapus periode.',
-      );
-    }
+  const remove = (period: PeriodRecord) => {
+    setConfirmDialog({
+      title: 'Hapus Periode Pengawasan',
+      message: `Hapus periode "${period.nama_periode}"?`,
+      confirmLabel: 'Ya, Hapus',
+      variant: 'danger',
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        setErrorMessage('');
+        setSuccessMessage('');
+        try {
+          await apiRequest<PeriodRecord>(`/periods/${period.id_periode}`, {
+            method: 'DELETE',
+          });
+          setSuccessMessage('Periode pengawasan berhasil dihapus.');
+          setConfirmDialog(null);
+          await loadPeriods();
+        } catch (error: unknown) {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Gagal menghapus periode.',
+          );
+          setConfirmDialog(null);
+        } finally {
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
   return (
@@ -335,6 +350,12 @@ export default function PeriodsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        dialog={confirmDialog}
+        loading={confirmLoading}
+        onClose={() => setConfirmDialog(null)}
+      />
     </div>
   );
 }

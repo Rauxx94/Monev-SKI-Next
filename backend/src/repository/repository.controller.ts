@@ -62,6 +62,19 @@ export class RepositoryController {
       },
       include: {
         users: { select: { nama_lengkap: true } },
+        jadwal_moduls: {
+          select: {
+            tenggat_unggah: true,
+            periodes: {
+              select: {
+                id_periode: true,
+                nama_periode: true,
+                siklus: true,
+                tahun: true,
+              },
+            },
+          },
+        },
         indikators: {
           include: {
             moduls: {
@@ -82,6 +95,11 @@ export class RepositoryController {
       id_modul: string;
       nama_modul: string;
       nama_unit: string;
+      id_periode: string;
+      nama_periode: string;
+      siklus: string;
+      tahun: number;
+      tenggat_unggah: string | null;
       deskripsi_indikator: string;
       nomor_urut: number;
       folder_label: string | null;
@@ -110,6 +128,11 @@ export class RepositoryController {
         id_modul: ev.indikators.moduls.id_modul,
         nama_modul: ev.indikators.moduls.nama_modul,
         nama_unit: ev.indikators.moduls.units.nama_unit,
+        id_periode: ev.jadwal_moduls.periodes.id_periode,
+        nama_periode: ev.jadwal_moduls.periodes.nama_periode,
+        siklus: ev.jadwal_moduls.periodes.siklus,
+        tahun: ev.jadwal_moduls.periodes.tahun,
+        tenggat_unggah: ev.jadwal_moduls.tenggat_unggah?.toISOString() ?? null,
         deskripsi_indikator: ev.indikators.deskripsi_indikator,
         nomor_urut: ev.indikators.nomor_urut ?? 1,
         folder_label: extractFolderLabel(ev.nilai_isian),
