@@ -1,4 +1,20 @@
-const API_BASE_URL = 'http://localhost:3001';
+function resolveApiBaseUrl(): string {
+  const target = (process.env.NEXT_PUBLIC_API_TARGET ?? 'local').toLowerCase();
+  if (target === 'supabase') {
+    return (
+      process.env.NEXT_PUBLIC_API_URL_SUPABASE ||
+      process.env.NEXT_PUBLIC_API_URL ||
+      'http://localhost:3001'
+    );
+  }
+  return (
+    process.env.NEXT_PUBLIC_API_URL_LOCAL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    'http://localhost:3001'
+  );
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
