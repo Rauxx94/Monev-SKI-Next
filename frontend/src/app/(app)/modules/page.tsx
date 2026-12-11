@@ -27,15 +27,13 @@ import {
 import ModuleSchedules from '@/components/modules/ModuleSchedules';
 import { useAppProfile } from '@/components/layout/AppShell';
 import TemplatePreviewModal from '@/components/common/TemplatePreviewModal';
-import { apiRequest } from '@/lib/api';
+import { API_BASE_URL, apiRequest } from '@/lib/api';
 import type {
   IndicatorRecord,
   ModuleRecord,
   TemplateItem,
   UnitRecord,
 } from '@/types/master-data';
-
-const API_BASE_URL = 'http://localhost:3001';
 
 function parseModuleTemplates(raw: string | null | undefined): TemplateItem[] {
   if (!raw || !raw.trim()) return [];

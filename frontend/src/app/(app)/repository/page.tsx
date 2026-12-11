@@ -18,7 +18,7 @@ import {
 import { useAppProfile } from '@/components/layout/AppShell';
 import ConfirmModal, { type ConfirmDialogState } from '@/components/common/ConfirmModal';
 import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
-import { apiRequest, trackActivity } from '@/lib/api';
+import { API_BASE_URL, apiRequest, trackActivity } from '@/lib/api';
 import type { EvidenceItem } from '@/types/evidence';
 
 interface RepositoryRow extends EvidenceItem {
@@ -63,8 +63,6 @@ interface IndicatorFolder {
   files: RepositoryRow[];
   subLabels: string[];
 }
-
-const API_BASE_URL = 'http://localhost:3001';
 
 function formatDateIndo(iso: string) {
   try {

@@ -23,7 +23,7 @@ import ConfirmModal, { type ConfirmDialogState } from '@/components/common/Confi
 import TemplatePreviewModal from '@/components/common/TemplatePreviewModal';
 import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
 import EvidenceUploadModal from '@/components/evidence/EvidenceUploadModal';
-import { apiRequest, trackActivity } from '@/lib/api';
+import { API_BASE_URL, apiRequest, trackActivity } from '@/lib/api';
 import { classifyReviewNote } from '@/lib/review-notes';
 import { getStageStatusMeta } from '@/lib/stage-status';
 import type {
@@ -33,8 +33,6 @@ import type {
   EvidenceScheduleSummary,
 } from '@/types/evidence';
 import type { TemplateItem } from '@/types/master-data';
-
-const API_BASE_URL = 'http://localhost:3001';
 
 function formatDateIndo(iso: string | undefined): string {
   if (!iso) return '-';

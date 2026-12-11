@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Download, ExternalLink, FileText } from 'lucide-react';
+import { API_BASE_URL } from '@/lib/api';
 
 interface DocumentPreviewBodyProps {
   fileName: string;
@@ -10,8 +11,6 @@ interface DocumentPreviewBodyProps {
   externalUrl?: string;
   onDownload?: () => void;
 }
-
-const API_BASE_URL = 'http://localhost:3001';
 
 const SUPPORTED_CLIENT_FORMATS = new Set([
   'pdf',

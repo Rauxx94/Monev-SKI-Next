@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ChevronLeft, Download, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { API_BASE_URL } from '@/lib/api';
 import DocumentPreviewBody from './DocumentPreviewBody';
 
 interface TemplatePreviewModalProps {
@@ -10,8 +11,6 @@ interface TemplatePreviewModalProps {
   nama: string;
   onClose: () => void;
 }
-
-const API_BASE_URL = 'http://localhost:3001';
 
 export default function TemplatePreviewModal({
   downloadEndpoint,

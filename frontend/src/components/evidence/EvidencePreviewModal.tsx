@@ -10,7 +10,7 @@ import {
   PanelRightOpen,
 } from 'lucide-react';
 import DocumentPreviewBody from '@/components/common/DocumentPreviewBody';
-import { apiRequest } from '@/lib/api';
+import { API_BASE_URL, apiRequest } from '@/lib/api';
 import { classifyReviewNote } from '@/lib/review-notes';
 import type { EvidenceItem, EvidenceVersionItem } from '@/types/evidence';
 
@@ -21,8 +21,6 @@ interface EvidencePreviewModalProps {
   downloadEndpointBase?: string;
   onClose: () => void;
 }
-
-const API_BASE_URL = 'http://localhost:3001';
 
 function formatDateIndo(iso: string): string {
   try {

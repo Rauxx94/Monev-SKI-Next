@@ -33,6 +33,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
+import { API_BASE_URL } from '@/lib/api';
 
 const MENU_KEYS = [
   'dash',
@@ -252,7 +253,7 @@ export default function AppShell({ children }: AppShellProps) {
       };
     }
 
-    fetch('http://localhost:3001/auth/profile', {
+    fetch(`${API_BASE_URL}/auth/profile`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(async (response) => {
@@ -296,7 +297,7 @@ export default function AppShell({ children }: AppShellProps) {
     if (!token) return;
 
     let active = true;
-    fetch('http://localhost:3001/dashboard/notifications', {
+    fetch(`${API_BASE_URL}/dashboard/notifications`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(async (response) => {

@@ -3,7 +3,7 @@
 import { useState, type DragEvent, type FormEvent } from 'react';
 import { Download, Eye, FolderUp, Link2, Upload, X } from 'lucide-react';
 import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
-import { apiRequest } from '@/lib/api';
+import { API_BASE_URL, apiRequest } from '@/lib/api';
 import { classifyReviewNote } from '@/lib/review-notes';
 import type { EvidenceItem } from '@/types/evidence';
 
@@ -73,7 +73,7 @@ export default function EvidenceUploadModal({
     try {
       const token = localStorage.getItem('monev_token');
       const res = await fetch(
-        `http://localhost:3001/evidence/${existingEvidence.id_eviden}/download`,
+        `${API_BASE_URL}/evidence/${existingEvidence.id_eviden}/download`,
         { headers: token ? { Authorization: `Bearer ${token}` } : {} },
       );
       if (!res.ok) throw new Error('Gagal mengunduh berkas sebelumnya.');

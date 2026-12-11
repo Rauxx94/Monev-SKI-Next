@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Download, Eye, Printer, X } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
 import { useAppProfile } from '@/components/layout/AppShell';
-import { apiRequest } from '@/lib/api';
+import { API_BASE_URL, apiRequest } from '@/lib/api';
 import { classifyReviewNote } from '@/lib/review-notes';
 
 interface ReportModuleRow {
@@ -48,8 +48,6 @@ interface ReportSummaryModalData {
     catatan_temuan: string;
   }>;
 }
-
-const API_BASE_URL = 'http://localhost:3001';
 
 function escapeHtml(text: string): string {
   return text
