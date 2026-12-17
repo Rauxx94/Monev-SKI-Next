@@ -2865,6 +2865,22 @@ body:has(.module-create-dialog[open]) {
     max-width: 100%;
   }
 
+  .apm-tabs {
+    width: 100%;
+  }
+
+  .apm-tab {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+
+  .upl-pipeline-step {
+    padding: 4px 10px;
+    font-size: 11px;
+  }
+
   .fpv-topbar {
     height: auto;
     flex-wrap: wrap;
@@ -2876,6 +2892,24 @@ body:has(.module-create-dialog[open]) {
   .fpv-topbar-right { flex-wrap: wrap; }
   .fpv-file-info { flex: 1; }
   .fpv-file-name { min-width: 0; flex: 1 1 6rem; }
+}
+
+.stage-schedule-row {
+  display: grid;
+  grid-template-columns: minmax(110px, auto) 1fr 1fr;
+  gap: 10px;
+  align-items: end;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+@media (max-width: 640px) {
+  .stage-schedule-row {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
 }
 
 @media (max-width: 540px) {
@@ -3002,6 +3036,16 @@ body:has(.module-create-dialog[open]) {
   box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.18);
   z-index: 60;
   overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  .hd-notif-pop {
+    position: fixed;
+    top: 62px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
 }
 
 .hd-notif-head {

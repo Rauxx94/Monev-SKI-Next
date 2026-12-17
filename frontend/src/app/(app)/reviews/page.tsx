@@ -577,7 +577,197 @@ export default function ReviewsPage() {
                   </div>
                 </div>
 
-                <div className="table-wrap">
+                {/* Mobile Card Layout (tanpa geser horizontal) */}
+                <div className="flex flex-col gap-3 md:hidden">
+                  <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={allModChecked}
+                      onChange={(e) =>
+                        toggleModuleSelection(m.id_modul, e.target.checked)
+                      }
+                    />
+                    Pilih semua berkas di modul ini ({modItemsToShow.length})
+                  </label>
+
+                  {modItemsToShow.map((item) => {
+                    const statusMeta = getStageStatusMeta({
+                      statusEviden: item.status_eviden,
+                      tahapAktif: m.tahap_aktif,
+                      targetTahap: m.target_tahap,
+                      jadwalTahapan: m.jadwal_tahapan,
+                      waktuReview: item.waktu_review,
+                    });
+                    const note = classifyReviewNote(item.catatan_temuan);
+                    const isPim = note?.source === 'pimpinan';
+                    const tAktif = m.tahap_aktif ?? 1;
+                    const tTarget = m.target_tahap ?? 1;
+                    const hasNext = tAktif < tTarget;
+
+                    return (
+                      <article
+                        key={item.id_eviden}
+                        className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <input
+                            type="checkbox"
+                            className="mt-1 shrink-0"
+                            checked={selectedIds.has(item.id_eviden)}
+                            onChange={() => toggleItemSelection(item.id_eviden)}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[13.5px] font-bold leading-snug text-slate-900">
+                              {item.deskripsi_indikator}
+                            </div>
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              <span className="tag" style={{ fontSize: 10 }}>
+                                {item.nama_unit}
+                              </span>
+                              <span
+                                className="tag"
+                                style={{
+                                  fontSize: 10,
+                                  background: '#eff6ff',
+                                  color: '#1d4ed8',
+                                  borderColor: '#bfdbfe',
+                                }}
+                              >
+                                {(item.review_count ?? 0) > 0
+                                  ? `Review ke-${item.review_ke ?? item.review_count}/${item.target_review ?? 1}`
+                                  : `Belum Direview (0/${item.target_review ?? 1})`}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-2.5 rounded-lg border border-slate-200/80 bg-white p-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewTarget(toEvidenceItem(item))}
+                              className="min-w-0 flex-1 break-words text-left text-xs font-bold text-[#006a55]"
+                            >
+                              {item.nama_file}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn o sm shrink-0"
+                              style={{ padding: '3px 8px', fontSize: 11 }}
+                              onClick={() => setPreviewTarget(toEvidenceItem(item))}
+                            >
+                              <Eye size={12} /> Lihat
+                            </button>
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                            <span>
+                              {/^https?:\/\//i.test(item.path_file)
+                                ? `Tautan ${item.format_file.toUpperCase()}`
+                                : `${item.ukuran_file_mb.toFixed(2)} MB`}{' '}
+                              · Versi {item.versi}
+                            </span>
+                            <span>
+                              {item.nama_pic} · {formatDateIndo(item.waktu_unggah)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="mt-2.5">
+                          <span
+                            style={{
+                              background: statusMeta.bg,
+                              color: statusMeta.color,
+                              padding: '3px 9px',
+                              borderRadius: 6,
+                              fontSize: 11,
+                              fontWeight: 700,
+                              display: 'inline-block',
+                            }}
+                          >
+                            {statusMeta.label}
+                          </span>
+                          {statusMeta.detail && (
+                            <div className="mt-1 text-[11px] text-slate-500">
+                              {statusMeta.detail}
+                            </div>
+                          )}
+                          {note && (
+                            <div
+                              style={{
+                                marginTop: 6,
+                                fontSize: 11.5,
+                                color: isPim ? '#92400e' : '#9f1239',
+                                background: isPim ? '#fffbeb' : '#fff1f2',
+                                borderLeft: `3px solid ${isPim ? '#f59e0b' : '#f43f5e'}`,
+                                padding: '5px 8px',
+                                borderRadius: 6,
+                              }}
+                            >
+                              <strong>{isPim ? 'Catatan Pimpinan:' : 'Temuan SKI:'}</strong>{' '}
+                              {note.text}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                          <button
+                            type="button"
+                            className="btn o sm justify-center"
+                            onClick={() => setPreviewTarget(toEvidenceItem(item))}
+                          >
+                            Lihat Berkas
+                          </button>
+                          {item.status_eviden === 'p' && canApproveFinal && (
+                            <button
+                              type="button"
+                              className="rev-btn-quick-ok justify-center"
+                              onClick={() => {
+                                if (hasNext) {
+                                  handleFinalizeModule(
+                                    m.id_modul,
+                                    m.nama_modul,
+                                    tAktif,
+                                    tTarget,
+                                  );
+                                } else {
+                                  submitBulk(
+                                    [item.id_eviden],
+                                    'final',
+                                    'Diselesaikan setelah persetujuan Pimpinan.',
+                                    `Nyatakan "${item.nama_file}" SELESAI FINAL?`,
+                                  );
+                                }
+                              }}
+                            >
+                              {hasNext ? `Selesai Tahap ${tAktif}` : 'Selesai Final'}
+                            </button>
+                          )}
+                          {canEdit &&
+                            !['f', 'p', 'a'].includes(item.status_eviden) && (
+                              <button
+                                type="button"
+                                className="rev-btn-eval justify-center"
+                                onClick={() => {
+                                  void trackActivity(
+                                    'Membaca & Memeriksa Modul',
+                                    item.nama_modul,
+                                  );
+                                  setEvalTarget(item);
+                                }}
+                              >
+                                {item.status_eviden === 'u'
+                                  ? 'Tinjau & Nilai'
+                                  : 'Tinjau'}
+                              </button>
+                            )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table Layout */}
+                <div className="table-wrap hidden md:block">
                   <table className="data-table">
                     <thead>
                       <tr>

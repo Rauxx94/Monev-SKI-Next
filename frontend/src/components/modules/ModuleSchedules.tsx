@@ -294,8 +294,110 @@ export default function ModuleSchedules({ moduleId }: { moduleId: string }) {
         ) : schedules.length === 0 ? (
           <p className="empty-state">Belum ada jadwal modul.</p>
         ) : (
-          <div className="table-wrap">
-            <table className="data-table">
+          <>
+            {/* Mobile Card Layout (tanpa geser horizontal) */}
+            <div className="flex flex-col gap-3 md:hidden">
+              {schedules.map((schedule) => {
+                const isPastDeadline =
+                  now > 0 && new Date(schedule.tenggat_unggah).getTime() < now;
+                return (
+                  <article
+                    key={schedule.id_jadwal}
+                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-slate-900">
+                          {schedule.moduls.nama_modul}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {schedule.moduls.units?.nama_unit ?? '-'}
+                        </div>
+                      </div>
+                      <span
+                        className={`tag shrink-0 ${schedule.is_locked || isPastDeadline ? 'warn' : 'ok'}`}
+                      >
+                        {schedule.is_locked
+                          ? 'Terkunci'
+                          : isPastDeadline
+                            ? 'Tenggat terlewati'
+                            : 'Terbuka'}
+                      </span>
+                    </div>
+
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <span className="tag">
+                        {schedule.periodes.nama_periode} · {schedule.periodes.siklus}{' '}
+                        {schedule.periodes.tahun}
+                      </span>
+                      <span className="tag ok">
+                        Tahap {schedule.tahap_aktif ?? 1} / {schedule.target_tahap ?? 1}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-slate-200/80 bg-white p-2.5 text-xs">
+                      <div>
+                        <div className="text-[11px] font-semibold text-slate-500">
+                          Mulai Penilaian
+                        </div>
+                        <div className="mt-0.5 font-semibold text-slate-800">
+                          {formatWib(schedule.mulai_penilaian)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] font-semibold text-slate-500">
+                          Tenggat Unggah
+                        </div>
+                        <div className="mt-0.5 font-semibold text-slate-800">
+                          {formatWib(schedule.tenggat_unggah)}
+                        </div>
+                      </div>
+                    </div>
+
+                    {(permissions?.can_edit || permissions?.can_delete) && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {permissions.can_edit && (
+                          <>
+                            <button
+                              className="btn o min-h-8 px-2.5 py-1 text-xs"
+                              onClick={() => edit(schedule)}
+                              type="button"
+                            >
+                              <Pencil size={13} /> Ubah
+                            </button>
+                            <button
+                              className="btn o min-h-8 px-2.5 py-1 text-xs"
+                              onClick={() => void toggleLock(schedule)}
+                              type="button"
+                            >
+                              {schedule.is_locked ? (
+                                <UnlockKeyhole size={13} />
+                              ) : (
+                                <LockKeyhole size={13} />
+                              )}
+                              {schedule.is_locked ? 'Buka' : 'Kunci'}
+                            </button>
+                          </>
+                        )}
+                        {permissions.can_delete && (
+                          <button
+                            className="btn danger min-h-8 px-2.5 py-1 text-xs"
+                            onClick={() => void remove(schedule)}
+                            type="button"
+                          >
+                            <Trash2 size={13} /> Hapus
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table Layout */}
+            <div className="table-wrap hidden md:block">
+              <table className="data-table">
               <thead>
                 <tr>
                   <th>Modul / Unit PIC</th>
@@ -377,6 +479,7 @@ export default function ModuleSchedules({ moduleId }: { moduleId: string }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 

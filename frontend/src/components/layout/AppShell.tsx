@@ -460,9 +460,7 @@ export default function AppShell({ children }: AppShellProps) {
                           ? (notifications?.pending_approval_count ?? 0)
                           : item.key === 'upl'
                             ? (notifications?.upload_action_count ?? 0)
-                            : item.key === 'jdw'
-                              ? (notifications?.upcoming_deadline_count ?? 0)
-                              : 0;
+                            : 0;
 
                     return (
                       <Link

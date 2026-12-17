@@ -388,8 +388,61 @@ export default function UsersPage() {
         ) : filteredUsers.length === 0 ? (
           <p className="empty-state">Tidak ada pengguna ditemukan.</p>
         ) : (
-          <div className="table-wrap">
-            <table className="data-table">
+          <>
+            <div className="flex flex-col gap-3 md:hidden">
+              {filteredUsers.map((u) => (
+                <div
+                  key={u.id_user}
+                  className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-slate-900">{u.nama_lengkap}</div>
+                      <code className="text-xs text-slate-500">{u.nip_username}</code>
+                    </div>
+                    <span className={`tag shrink-0 ${u.status_aktif ? 'ok' : 'warn'}`}>
+                      {u.status_aktif ? 'Aktif' : 'Nonaktif'}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                    <span className="tag">{u.nama_role}</span>
+                    <span>{u.nama_unit ?? '-'}</span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-2.5">
+                    {canEdit && (
+                      <button
+                        type="button"
+                        className="btn warn-o sm flex-1 justify-center"
+                        onClick={() => openEditForm(u)}
+                      >
+                        Ubah
+                      </button>
+                    )}
+                    {canEdit && (
+                      <button
+                        type="button"
+                        className={`btn sm flex-1 justify-center ${u.status_aktif ? 'warn-o' : 'o'}`}
+                        onClick={() => void handleToggleStatus(u)}
+                      >
+                        {u.status_aktif ? 'Nonaktifkan' : 'Aktifkan'}
+                      </button>
+                    )}
+                    {canDelete && (
+                      <button
+                        type="button"
+                        className="btn danger sm"
+                        onClick={() => void handleDeleteUser(u)}
+                      >
+                        Hapus
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="table-wrap hidden md:block">
+              <table className="data-table">
               <thead>
                 <tr>
                   <th>Nama Lengkap</th>
@@ -448,6 +501,7 @@ export default function UsersPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 

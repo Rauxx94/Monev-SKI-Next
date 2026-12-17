@@ -150,17 +150,10 @@ export default function ConfirmModal({
           </button>
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'flex-end',
-            gap: 8,
-            marginTop: 22,
-          }}
-        >
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button
             type="button"
-            className="btn o"
+            className="btn o w-full sm:w-auto"
             disabled={loading}
             onClick={onClose}
           >
@@ -168,7 +161,7 @@ export default function ConfirmModal({
           </button>
           <button
             type="button"
-            className={palette.btnClass}
+            className={`${palette.btnClass} w-full sm:w-auto`}
             disabled={loading}
             onClick={() => void dialog.onConfirm()}
           >

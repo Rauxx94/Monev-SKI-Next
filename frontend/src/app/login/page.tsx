@@ -58,10 +58,10 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="min-h-screen min-h-[100dvh] grid bg-[#f4f8f7] text-slate-900 md:grid-cols-2">
+    <main className="min-h-screen min-h-[100dvh] flex flex-col bg-[#f4f8f7] text-slate-900 md:grid md:grid-cols-2">
       {/* Left Hero Panel with Gradient & Decorative Accents */}
       <section
-        className="relative flex min-h-[min(320px,44svh)] flex-col justify-center overflow-hidden px-6 py-10 text-white md:min-h-screen md:px-12 lg:px-16"
+        className="relative flex shrink-0 flex-col justify-center overflow-hidden px-5 py-6 text-white md:min-h-screen md:px-12 md:py-10 lg:px-16"
         style={{
           background:
             'linear-gradient(135deg, #0d9488 0%, #075e57 62%, #064e48 100%)',
@@ -91,8 +91,8 @@ export default function LoginPage() {
         />
 
         <div className="relative z-10 mx-auto w-full max-w-[520px] md:mx-0">
-          <div className="mb-6 flex items-center gap-3.5 md:mb-8">
-            <div className="grid h-[54px] w-[54px] shrink-0 place-items-center rounded-2xl border border-white/30 bg-white p-1.5 shadow-md">
+          <div className="mb-3 flex items-center gap-3 md:mb-8 md:gap-3.5">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/30 bg-white p-1.5 shadow-md md:h-[54px] md:w-[54px] md:rounded-2xl">
               <Image
                 src="/assets/images/logo-kemenkes-bbpk.png"
                 alt="Logo BBPK Jakarta"
@@ -103,20 +103,20 @@ export default function LoginPage() {
               />
             </div>
             <div className="leading-tight">
-              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-teal-100/90">
+              <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-teal-100/90 md:text-[11px]">
                 Kementerian Kesehatan RI
               </p>
-              <p className="mt-0.5 text-lg font-extrabold tracking-tight text-white">
+              <p className="mt-0.5 text-base font-extrabold tracking-tight text-white md:text-lg">
                 BBPK JAKARTA
               </p>
             </div>
           </div>
 
-          <h1 className="m-0 text-[34px] font-extrabold leading-tight tracking-[-0.8px] text-white md:text-[44px]">
+          <h1 className="m-0 text-[26px] font-extrabold leading-tight tracking-[-0.6px] text-white md:text-[44px] md:tracking-[-0.8px]">
             MONEV SKI
           </h1>
 
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-4 hidden flex-wrap gap-2 md:flex">
             {[
               'Jadwal Pengawasan',
               'Upload & Tindak Lanjut',
@@ -132,20 +132,20 @@ export default function LoginPage() {
             ))}
           </div>
 
-          <p className="mt-5 max-w-[460px] text-[14px] leading-relaxed text-teal-50/95 md:text-[15.5px]">
+          <p className="mt-2 max-w-[460px] text-[13px] leading-relaxed text-teal-50/95 md:mt-5 md:text-[15.5px]">
             Monitoring review, tindak lanjut, dan repositori eviden Satuan
             Kepatuhan Internal dalam satu tempat.
           </p>
 
-          <div className="my-5 h-px max-w-[460px] bg-white/20" />
-          <p className="text-[11.5px] text-teal-100/80 md:text-xs">
+          <div className="my-5 hidden h-px max-w-[460px] bg-white/20 md:block" />
+          <p className="hidden text-xs text-teal-100/80 md:block">
             Sekretariat Jenderal, Kementerian Kesehatan RI · (021) 7657625
           </p>
         </div>
       </section>
 
       {/* Right Login Card Panel */}
-      <section className="relative flex items-center justify-center overflow-hidden bg-[#f4f8f7] px-5 py-10 md:px-8">
+      <section className="relative flex flex-1 items-center justify-center overflow-hidden bg-[#f4f8f7] px-4 py-6 md:px-8 md:py-10">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-teal-500/5"

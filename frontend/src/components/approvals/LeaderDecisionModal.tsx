@@ -117,24 +117,42 @@ export default function LeaderDecisionModal({
             </span>
           </div>
           <div style={{ margin: '8px 0' }}>
-            <button type="button" className="btn o sm" onClick={onPreview}>
-              <Eye size={14} /> Pratinjau Dokumen ({item.nama_file})
+            <button
+              type="button"
+              className="btn o sm w-full justify-start text-left"
+              onClick={onPreview}
+            >
+              <Eye size={15} className="shrink-0" />
+              <span className="min-w-0 break-words">
+                Pratinjau Dokumen ({item.nama_file})
+              </span>
             </button>
           </div>
           {(() => {
             const note = classifyReviewNote(item.catatan_temuan);
             if (!note) return null;
             const isPim = note.source === 'pimpinan';
+            const isPositiveSki = !isPim && item.status_kesesuaian === 'sesuai';
             return (
               <div
                 style={{
                   marginTop: 8,
                   padding: '8px 12px',
-                  background: isPim ? '#fffbeb' : '#fff1f2',
-                  borderLeft: `3px solid ${isPim ? '#f59e0b' : '#f43f5e'}`,
+                  background: isPim
+                    ? '#fffbeb'
+                    : isPositiveSki
+                      ? '#f0fdfa'
+                      : '#fff1f2',
+                  borderLeft: `3px solid ${
+                    isPim ? '#f59e0b' : isPositiveSki ? '#0d9488' : '#f43f5e'
+                  }`,
                   borderRadius: 8,
                   fontSize: 12,
-                  color: isPim ? '#92400e' : '#9f1239',
+                  color: isPim
+                    ? '#92400e'
+                    : isPositiveSki
+                      ? '#065f46'
+                      : '#9f1239',
                 }}
               >
                 <strong>
@@ -169,37 +187,38 @@ export default function LeaderDecisionModal({
           />
         </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <button
             type="button"
-            className="btn o sm"
-            style={{ marginRight: 'auto' }}
+            className="btn o sm order-3 w-full sm:order-1 sm:mr-auto sm:w-auto"
             onClick={onClose}
             disabled={submitting}
           >
             Batal
           </button>
+          <div className="order-2 grid grid-cols-2 gap-2 sm:flex sm:items-center">
+            <button
+              type="button"
+              className="btn o sm w-full sm:w-auto"
+              style={{ color: '#dc2626', borderColor: '#dc2626', fontWeight: 700 }}
+              disabled={submitting}
+              onClick={() => void submitDecision('Ditolak')}
+            >
+              Ditolak (Ke SKI)
+            </button>
+            <button
+              type="button"
+              className="btn o sm w-full sm:w-auto"
+              style={{ color: '#d97706', borderColor: '#d97706', fontWeight: 700 }}
+              disabled={submitting}
+              onClick={() => void submitDecision('Revisi')}
+            >
+              Revisi (Ke PIC)
+            </button>
+          </div>
           <button
             type="button"
-            className="btn o sm"
-            style={{ color: '#dc2626', borderColor: '#dc2626', fontWeight: 700 }}
-            disabled={submitting}
-            onClick={() => void submitDecision('Ditolak')}
-          >
-            Ditolak (Ke SKI)
-          </button>
-          <button
-            type="button"
-            className="btn o sm"
-            style={{ color: '#d97706', borderColor: '#d97706', fontWeight: 700 }}
-            disabled={submitting}
-            onClick={() => void submitDecision('Revisi')}
-          >
-            Revisi (Ke PIC)
-          </button>
-          <button
-            type="button"
-            className="btn sm"
+            className="btn sm order-1 w-full sm:order-3 sm:w-auto"
             disabled={submitting}
             onClick={() => void submitDecision('Setuju')}
           >

@@ -188,8 +188,55 @@ export default function PeriodsPage() {
         ) : periods.length === 0 ? (
           <p className="empty-state">Belum ada periode pengawasan.</p>
         ) : (
-          <div className="table-wrap">
-            <table className="data-table">
+          <>
+            {/* Mobile Card Layout */}
+            <div className="flex flex-col gap-2.5 md:hidden">
+              {periods.map((period) => (
+                <article
+                  key={period.id_periode}
+                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="text-sm font-bold text-slate-900">
+                      {period.nama_periode}
+                    </div>
+                    <span className="tag shrink-0">
+                      {period.jumlah_review ?? 1}x Review
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
+                    <span className="tag">{period.siklus}</span>
+                    <span className="tag">{period.tahun}</span>
+                  </div>
+                  {(permissions?.can_edit || permissions?.can_delete) && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {permissions.can_edit && (
+                        <button
+                          className="btn warn-o min-h-8 px-2.5 py-1 text-xs"
+                          onClick={() => openEditModal(period)}
+                          type="button"
+                        >
+                          <Pencil size={13} /> Ubah
+                        </button>
+                      )}
+                      {permissions.can_delete && (
+                        <button
+                          className="btn danger min-h-8 px-2.5 py-1 text-xs"
+                          onClick={() => void remove(period)}
+                          type="button"
+                        >
+                          <Trash2 size={13} /> Hapus
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+
+            {/* Desktop Table Layout */}
+            <div className="table-wrap hidden md:block">
+              <table className="data-table">
               <thead>
                 <tr>
                   <th>Nama Periode</th>
@@ -239,6 +286,7 @@ export default function PeriodsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 

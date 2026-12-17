@@ -174,8 +174,51 @@ export default function PermissionsPage() {
         {loading ? (
           <p className="empty-state">Memuat matriks hak akses...</p>
         ) : (
-          <div className="table-wrap permission-matrix">
-            <table className="data-table">
+          <>
+            <div className="flex flex-col gap-3 md:hidden">
+              {FEATURES.map((f) => (
+                <div
+                  key={f.k}
+                  className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm"
+                >
+                  <div className="text-sm font-bold text-slate-900">
+                    {f.n}{' '}
+                    <span className="text-xs font-normal text-slate-400">({f.k})</span>
+                  </div>
+                  <div className="mt-2.5 grid grid-cols-2 gap-2">
+                    {ACTIONS.map((a) => {
+                      const checked =
+                        selectedRoleId === 'role-adm' ? true : getFlag(f.k, a.key);
+                      const disabled = !canEdit || selectedRoleId === 'role-adm';
+                      return (
+                        <label
+                          key={a.key}
+                          className={`flex items-center justify-between rounded-lg border px-2.5 py-2 text-xs font-medium ${
+                            disabled
+                              ? 'cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400'
+                              : 'cursor-pointer border-slate-200 bg-white text-slate-700'
+                          }`}
+                        >
+                          <span>{a.label}</span>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={disabled}
+                            onChange={(e) =>
+                              void togglePermission(f.k, a.key, e.target.checked)
+                            }
+                            className="h-4 w-4 accent-[#0f766e]"
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="table-wrap permission-matrix hidden md:block">
+              <table className="data-table">
               <thead>
                 <tr>
                   <th>Fitur Sistem</th>
@@ -216,6 +259,7 @@ export default function PermissionsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
     </div>

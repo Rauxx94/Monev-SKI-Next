@@ -128,8 +128,34 @@ export default function AuditPage() {
         ) : logs.length === 0 ? (
           <p className="empty-state">Belum ada catatan aktivitas yang sesuai filter.</p>
         ) : (
-          <div className="table-wrap">
-            <table className="data-table">
+          <>
+            <div className="flex flex-col gap-2.5 md:hidden">
+              {logs.map((log) => (
+                <div
+                  key={log.id_log}
+                  className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-slate-900">{log.nama_lengkap}</div>
+                      <div className="text-xs text-slate-500">
+                        {log.nip_username} · {log.role_saat_aksi}
+                      </div>
+                    </div>
+                    <span className="tag shrink-0">{log.jenis_aksi}</span>
+                  </div>
+                  <div className="mt-2 break-words text-xs text-slate-700">
+                    {log.objek_target}
+                  </div>
+                  <div className="mt-2 text-[11px] text-slate-400">
+                    {formatDateIndo(log.timestamp_aktivitas)}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="table-wrap hidden md:block">
+              <table className="data-table">
               <thead>
                 <tr>
                   <th>Waktu Aktivitas (WIB)</th>
@@ -161,6 +187,7 @@ export default function AuditPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
     </div>

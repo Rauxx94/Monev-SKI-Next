@@ -428,7 +428,7 @@ export default function ApprovalsPage() {
                     {activeTab === 'pending' && canApprove && (
                       <button
                         type="button"
-                        className="btn sm"
+                        className="btn sm w-full justify-center sm:w-auto"
                         disabled={submittingBulk}
                         onClick={() => void handleBulkApproveModule(group.nama_modul, group.items)}
                       >
@@ -509,7 +509,7 @@ export default function ApprovalsPage() {
                             }}
                           >
                             <span>
-                              Berkas: <strong style={{ color: '#334155' }}>{item.nama_file}</strong>
+                              Berkas: <strong className="break-all text-slate-700">{item.nama_file}</strong>
                             </span>
                             <span>
                               PIC: <strong style={{ color: '#334155' }}>{item.nama_pic}</strong>
@@ -546,10 +546,10 @@ export default function ApprovalsPage() {
                           })()}
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                           <button
                             type="button"
-                            className="btn o sm"
+                            className="btn o sm flex-1 justify-center sm:flex-initial"
                             onClick={() => setPreviewTarget(toEvidenceItem(item))}
                           >
                             Lihat Berkas
@@ -557,7 +557,7 @@ export default function ApprovalsPage() {
                           {activeTab === 'pending' && canApprove && (
                             <button
                               type="button"
-                              className="btn sm"
+                              className="btn sm flex-1 justify-center sm:flex-initial"
                               onClick={() => setDecisionTarget(item)}
                             >
                               Tinjau &amp; Keputusan

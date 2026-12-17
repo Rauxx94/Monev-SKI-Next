@@ -210,16 +210,7 @@ export default function ScheduleFields({
           {stages.map((st) => (
             <div
               key={st.tahap}
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'minmax(110px, auto) 1fr 1fr',
-                gap: 10,
-                alignItems: 'end',
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
-                borderRadius: 10,
-                padding: '10px 12px',
-              }}
+              className="stage-schedule-row"
             >
               <div style={{ fontSize: 12.5, fontWeight: 700, color: '#075e57', paddingBottom: 8 }}>
                 Tahap {st.tahap}

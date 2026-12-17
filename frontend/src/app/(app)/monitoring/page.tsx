@@ -96,8 +96,57 @@ export default function MonitoringPage() {
         ) : filtered.length === 0 ? (
           <p className="empty-state">Belum ada berkas eviden yang diunggah.</p>
         ) : (
-          <div className="table-wrap">
-            <table className="data-table">
+          <>
+            <div className="flex flex-col gap-3 md:hidden">
+              {filtered.map((row) => (
+                <div
+                  key={row.id_eviden}
+                  className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewTarget(row)}
+                      className="break-all text-left text-sm font-bold text-[#006a55] hover:underline"
+                    >
+                      {row.nama_file}
+                    </button>
+                    <span className="tag shrink-0">{row.status_eviden.toUpperCase()}</span>
+                  </div>
+                  <div className="mt-1 text-xs text-slate-500">
+                    v{row.versi} ·{' '}
+                    {/^https?:\/\//i.test(row.path_file)
+                      ? `Tautan ${row.format_file.toUpperCase()}`
+                      : `${row.ukuran_file_mb.toFixed(2)} MB`}
+                  </div>
+                  <div className="mt-2.5 space-y-1 text-xs text-slate-600">
+                    <div>
+                      <span className="text-slate-400">Modul: </span>
+                      <span className="font-semibold text-slate-800">{row.nama_modul}</span>
+                      <div className="text-[11px] text-slate-500">{row.deskripsi_indikator}</div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-500">
+                      <span>
+                        {row.nama_pic} ({row.nama_unit})
+                      </span>
+                      <span>{formatDateIndo(row.waktu_unggah)}</span>
+                    </div>
+                  </div>
+                  <div className="mt-3 border-t border-slate-100 pt-2.5">
+                    <button
+                      type="button"
+                      className="btn o sm w-full justify-center"
+                      onClick={() => setPreviewTarget(row)}
+                    >
+                      <Eye size={13} /> Detail &amp; Pratinjau
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="table-wrap hidden md:block">
+              <table className="data-table">
               <thead>
                 <tr>
                   <th>Nama Berkas</th>
@@ -154,6 +203,7 @@ export default function MonitoringPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 

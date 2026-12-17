@@ -307,8 +307,109 @@ export default function RepositoryPage() {
   };
 
   const renderFileTable = (items: RepositoryRow[], showModuleColumn: boolean) => (
-    <div className="table-wrap">
-      <table className="data-table">
+    <>
+      <div className="flex flex-col gap-3 md:hidden">
+        {items.map((row) => {
+          const isLink = /^https?:\/\//i.test(row.path_file);
+          const versionCount = row.version_count ?? 1;
+          return (
+            <div
+              key={row.id_eviden}
+              className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm"
+            >
+              <div className="flex items-start gap-2.5">
+                <FileText size={16} color="#006a55" className="mt-0.5 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <div className="break-all text-sm font-bold text-slate-900">
+                    {row.nama_file}
+                  </div>
+                  <div className="mt-0.5 text-xs text-slate-500">
+                    v{row.versi} • {row.nama_pic}
+                  </div>
+                </div>
+                <span className="tag shrink-0">{row.format_file.toUpperCase()}</span>
+              </div>
+
+              <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-600">
+                {showModuleColumn ? (
+                  <div className="col-span-2">
+                    <span className="text-[11px] font-medium text-slate-400 block">
+                      Modul &amp; Indikator
+                    </span>
+                    <div className="font-semibold text-slate-800">{row.nama_modul}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {row.nama_unit} • {row.deskripsi_indikator}
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <span className="text-[11px] font-medium text-slate-400 block">
+                      Kategori
+                    </span>
+                    <span className="font-semibold text-slate-700">
+                      {row.folder_label || 'Umum'}
+                    </span>
+                  </div>
+                )}
+                <div>
+                  <span className="text-[11px] font-medium text-slate-400 block">
+                    Ukuran
+                  </span>
+                  <span>
+                    {isLink ? 'Tautan Awan' : `${row.ukuran_file_mb.toFixed(2)} MB`}
+                  </span>
+                </div>
+                <div className={showModuleColumn ? '' : 'col-span-2'}>
+                  <span className="text-[11px] font-medium text-slate-400 block">
+                    Diunggah
+                  </span>
+                  <span>{formatDateIndo(row.waktu_unggah)}</span>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-2.5">
+                <button
+                  type="button"
+                  className="btn o sm flex-1 justify-center"
+                  onClick={() => setPreviewTarget(row)}
+                >
+                  <Eye size={13} /> Pratinjau
+                </button>
+                {canDownload && (
+                  <button
+                    type="button"
+                    className="btn sm flex-1 justify-center"
+                    onClick={() => void handleDownload(row)}
+                  >
+                    <Download size={13} /> Unduh
+                  </button>
+                )}
+                {versionCount > 1 && (
+                  <button
+                    type="button"
+                    className="btn o sm"
+                    onClick={() => setHistoryTarget(row)}
+                  >
+                    <History size={13} /> Riwayat ({versionCount})
+                  </button>
+                )}
+                {canDelete && (
+                  <button
+                    type="button"
+                    className="btn d sm"
+                    onClick={() => void handleDelete(row, 'slot')}
+                  >
+                    <Trash2 size={13} /> Hapus
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="table-wrap hidden md:block">
+        <table className="data-table">
         <thead>
           <tr>
             <th>Nama Berkas</th>
@@ -402,6 +503,7 @@ export default function RepositoryPage() {
         </tbody>
       </table>
     </div>
+    </>
   );
 
   return (
@@ -752,7 +854,59 @@ export default function RepositoryPage() {
                 <X size={18} />
               </button>
             </div>
-            <div className="table-wrap">
+            <div className="flex flex-col gap-2.5 md:hidden">
+              {(historyTarget.versions ?? [historyTarget]).map((ver) => {
+                const isLink = /^https?:\/\//i.test(ver.path_file);
+                return (
+                  <div
+                    key={ver.id_eviden}
+                    className="rounded-xl border border-slate-200 bg-white p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="tag ok">v{ver.versi}</span>
+                      <span className="text-xs text-slate-500">
+                        {isLink ? 'Tautan Awan' : `${ver.ukuran_file_mb.toFixed(2)} MB`}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 text-xs font-semibold text-slate-800">
+                      {ver.nama_pic}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {formatDateIndo(ver.waktu_unggah)}
+                    </div>
+                    <div className="mt-2.5 flex flex-wrap gap-2 border-t border-slate-100 pt-2">
+                      <button
+                        type="button"
+                        className="btn o sm flex-1 justify-center"
+                        onClick={() => setPreviewTarget(ver)}
+                      >
+                        <Eye size={13} /> Pratinjau
+                      </button>
+                      {canDownload && (
+                        <button
+                          type="button"
+                          className="btn sm flex-1 justify-center"
+                          onClick={() => void handleDownload(ver)}
+                        >
+                          <Download size={13} /> Unduh
+                        </button>
+                      )}
+                      {canDelete && (
+                        <button
+                          type="button"
+                          className="btn d sm"
+                          onClick={() => void handleDelete(ver, 'single')}
+                        >
+                          <Trash2 size={13} /> Hapus
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="table-wrap hidden md:block">
               <table className="data-table">
                 <thead>
                   <tr>

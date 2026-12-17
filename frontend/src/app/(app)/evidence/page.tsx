@@ -1194,10 +1194,10 @@ export default function EvidencePage() {
                             }}
                           >
                             <div style={{ minWidth: 0, flex: '1 1 12rem' }}>
-                              <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={tpl.nama}>
+                              <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a', wordBreak: 'break-word' }} title={tpl.nama}>
                                 {tpl.nama}
                               </div>
-                              <div style={{ fontSize: 11, color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              <div style={{ fontSize: 11, color: '#64748b', wordBreak: 'break-all' }}>
                                 {tpl.file}
                               </div>
                             </div>
@@ -1703,7 +1703,158 @@ export default function EvidencePage() {
               </div>
             ) : (
               <div className="card">
-                <div className="table-wrap">
+                {/* Mobile Compact Cards (when list mode is active on < 768px) */}
+                <div className="flex flex-col gap-3 md:hidden">
+                  {displayInds.map((ind, idx) => {
+                    const ev = evMap.get(ind.id_indikator);
+                    const badge = getStatusBadge(ev, detail.schedule);
+                    const canReviseOnLock =
+                      ev?.status_eviden === 'r' && !detail.schedule.is_locked;
+                    const lockAction = isLocked && !canReviseOnLock;
+                    const note = classifyReviewNote(ev?.catatan_temuan);
+
+                    return (
+                      <div
+                        key={ind.id_indikator}
+                        className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1 text-sm font-bold text-slate-900">
+                            <span className="mr-1.5 text-teal-700">{idx + 1}.</span>
+                            {ind.deskripsi_indikator}
+                          </div>
+                          <span
+                            className="shrink-0"
+                            style={{
+                              background: badge.bg,
+                              color: badge.color,
+                              border: `1px solid ${badge.border}`,
+                              borderRadius: 8,
+                              padding: '3px 8px',
+                              fontSize: 11,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {badge.label}
+                          </span>
+                        </div>
+
+                        {note && (
+                          <div
+                            className="mt-2 rounded-lg p-2 text-xs"
+                            style={{
+                              background: note.source === 'pimpinan' ? '#fffbeb' : '#fff1f2',
+                              color: note.source === 'pimpinan' ? '#b45309' : '#e11d48',
+                            }}
+                          >
+                            <strong>
+                              {note.source === 'pimpinan' ? 'Catatan Pimpinan:' : 'Catatan SKI:'}
+                            </strong>{' '}
+                            {note.text}
+                          </div>
+                        )}
+
+                        <div className="mt-2.5 flex flex-col gap-1 text-xs text-slate-600">
+                          <div>
+                            <span className="text-slate-400">Eviden: </span>
+                            {ev ? (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewTarget(ev)}
+                                className="break-all text-left font-semibold text-[#006a55] hover:underline"
+                              >
+                                {ev.nama_file}
+                              </button>
+                            ) : (
+                              <span className="text-slate-400">Belum ada</span>
+                            )}
+                          </div>
+                          {ev && (
+                            <div className="flex items-center justify-between text-[11px] text-slate-500">
+                              <span>Versi v{ev.versi}</span>
+                              <span>{formatDateIndo(ev.waktu_unggah)}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-2.5">
+                          {lockAction ? (
+                            <span className="tag">Terkunci</span>
+                          ) : !ev && perms?.can_create ? (
+                            <button
+                              type="button"
+                              className="btn sm w-full justify-center"
+                              onClick={() =>
+                                setUploadTarget({
+                                  idJadwal: detail.schedule.id_jadwal,
+                                  idIndikator: ind.id_indikator,
+                                  namaModul: detail.modul.nama_modul,
+                                  deskripsiIndikator: ind.deskripsi_indikator,
+                                  inputType: ind.input_type || 'file',
+                                  isChangeMode: false,
+                                })
+                              }
+                            >
+                              Isi
+                            </button>
+                          ) : ev?.status_eviden === 'r' && perms?.can_create ? (
+                            <button
+                              type="button"
+                              className="btn warn sm w-full justify-center"
+                              onClick={() =>
+                                setUploadTarget({
+                                  idJadwal: detail.schedule.id_jadwal,
+                                  idIndikator: ind.id_indikator,
+                                  namaModul: detail.modul.nama_modul,
+                                  deskripsiIndikator: ind.deskripsi_indikator,
+                                  inputType: ind.input_type || 'file',
+                                  catatanTemuan: ev.catatan_temuan,
+                                  existingEvidence: ev,
+                                  isChangeMode: false,
+                                })
+                              }
+                            >
+                              Tindak lanjut
+                            </button>
+                          ) : ev && !['a', 'p', 'f', 's'].includes(ev.status_eviden) ? (
+                            <>
+                              {perms?.can_create && (
+                                <button
+                                  type="button"
+                                  className="btn warn-o sm flex-1 justify-center"
+                                  onClick={() =>
+                                    setUploadTarget({
+                                      idJadwal: detail.schedule.id_jadwal,
+                                      idIndikator: ind.id_indikator,
+                                      namaModul: detail.modul.nama_modul,
+                                      deskripsiIndikator: ind.deskripsi_indikator,
+                                      inputType: ind.input_type || 'file',
+                                      existingEvidence: ev,
+                                      isChangeMode: true,
+                                    })
+                                  }
+                                >
+                                  Ubah
+                                </button>
+                              )}
+                              {perms?.can_delete && (
+                                <button
+                                  type="button"
+                                  className="btn d sm flex-1 justify-center"
+                                  onClick={() => handleDeleteEvidence(ev)}
+                                >
+                                  Hapus
+                                </button>
+                              )}
+                            </>
+                          ) : null}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="table-wrap hidden md:block">
                   <table className="data-table">
                     <thead>
                       <tr>

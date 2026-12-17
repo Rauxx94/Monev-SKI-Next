@@ -197,11 +197,20 @@ export default function ReviewEvalModal({
             />
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <button type="button" className="btn o" onClick={onClose} disabled={submitting}>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              className="btn o w-full sm:w-auto"
+              onClick={onClose}
+              disabled={submitting}
+            >
               Batal
             </button>
-            <button type="submit" className="btn" disabled={submitting}>
+            <button
+              type="submit"
+              className="btn w-full sm:w-auto"
+              disabled={submitting}
+            >
               {submitting ? 'Menyimpan...' : 'Simpan Hasil Review'}
             </button>
           </div>

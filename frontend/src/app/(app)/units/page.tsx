@@ -173,8 +173,50 @@ export default function UnitsPage() {
         ) : units.length === 0 ? (
           <p className="empty-state">Belum ada data unit kerja.</p>
         ) : (
-          <div className="table-wrap">
-            <table className="data-table">
+          <>
+            <div className="flex flex-col gap-2.5 md:hidden">
+              {units.map((unit) => (
+                <div
+                  key={unit.id_unit}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm"
+                >
+                  <span className="min-w-0 flex-1 font-semibold text-slate-800">
+                    {unit.nama_unit}
+                  </span>
+                  <div className="flex shrink-0 gap-1.5">
+                    {permissions?.can_edit && (
+                      <button
+                        aria-label={`Ubah ${unit.nama_unit}`}
+                        className="btn warn-o min-h-8 px-2.5 py-1 text-xs"
+                        onClick={() => {
+                          setName(unit.nama_unit);
+                          setEditingId(unit.id_unit);
+                          setSuccessMessage('');
+                        }}
+                        type="button"
+                      >
+                        <Pencil size={14} />
+                        Ubah
+                      </button>
+                    )}
+                    {permissions?.can_delete && (
+                      <button
+                        aria-label={`Hapus ${unit.nama_unit}`}
+                        className="btn danger min-h-8 px-2.5 py-1 text-xs"
+                        onClick={() => void remove(unit)}
+                        type="button"
+                      >
+                        <Trash2 size={14} />
+                        Hapus
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="table-wrap hidden md:block">
+              <table className="data-table">
               <thead>
                 <tr>
                   <th>Nama Unit</th>
@@ -220,6 +262,7 @@ export default function UnitsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 

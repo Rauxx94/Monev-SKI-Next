@@ -422,8 +422,110 @@ export default function ReportsPage() {
         ) : filtered.length === 0 ? (
           <p className="empty-state">Tidak ada modul pada filter ini.</p>
         ) : (
-          <div className="table-wrap">
-            <table className="data-table">
+          <>
+            <div className="flex flex-col gap-3 md:hidden">
+              {filtered.map((m) => {
+                const pct =
+                  m.total_indikator > 0
+                    ? Math.round((m.filled_count / m.total_indikator) * 100)
+                    : 0;
+                return (
+                  <div
+                    key={m.id_modul}
+                    className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-bold text-slate-900">{m.nama_modul}</div>
+                        <div className="text-xs text-slate-500">PIC: {m.nama_unit}</div>
+                      </div>
+                      <span
+                        className={`tag shrink-0 ${m.is_approved ? 'ok' : m.is_waiting_pimpinan ? 'warn' : ''}`}
+                      >
+                        {m.is_approved
+                          ? 'Selesai (Disetujui)'
+                          : m.is_waiting_pimpinan
+                            ? 'Menunggu Pimpinan'
+                            : m.evidence_count > 0
+                              ? `${m.evidence_count} eviden (Proses SKI)`
+                              : 'Belum ada'}
+                      </span>
+                    </div>
+
+                    <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs text-slate-600">
+                      <div>
+                        <span className="block text-[11px] text-slate-400">Indikator</span>
+                        <span className="font-semibold text-slate-800">
+                          {m.total_indikator} Indikator
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[11px] text-slate-400">Kelengkapan</span>
+                        <span className="font-semibold text-slate-800">
+                          {m.filled_count}/{m.total_indikator} ({pct}%)
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 border-t border-slate-100 pt-2.5">
+                      {m.evidence_count > 0 ? (
+                        <div className="flex flex-col gap-2">
+                          {m.schedules && m.schedules.length > 1 && (
+                            <select
+                              aria-label={`Pilih periode laporan ${m.nama_modul}`}
+                              value={selectedJadwalMap[m.id_modul] ?? m.schedules[0]?.id_jadwal ?? ''}
+                              onChange={(e) =>
+                                setSelectedJadwalMap((prev) => ({
+                                  ...prev,
+                                  [m.id_modul]: e.target.value,
+                                }))
+                              }
+                              className="h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900"
+                            >
+                              {m.schedules.map((sch) => (
+                                <option key={sch.id_jadwal} value={sch.id_jadwal}>
+                                  {sch.nama_periode} {sch.tahun}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              className="btn o sm flex-1 justify-center"
+                              onClick={() => void handleOpenReport(m, true)}
+                            >
+                              <Eye size={13} /> Pratinjau
+                            </button>
+                            <button
+                              type="button"
+                              className="btn sm flex-1 justify-center"
+                              onClick={() => void handleOpenReport(m, false)}
+                            >
+                              <Printer size={13} /> Ekspor PDF
+                            </button>
+                            {canDownload && (
+                              <button
+                                type="button"
+                                className="btn o sm"
+                                onClick={() => void handleDownloadCsv(m)}
+                              >
+                                <Download size={13} /> CSV
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-400">Belum ada eviden</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="table-wrap hidden md:block">
+              <table className="data-table">
               <thead>
                 <tr>
                   <th>Nama Modul &amp; Satker PIC</th>
@@ -531,20 +633,21 @@ export default function ReportsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 
       {previewDoc && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <div className="modal-card" style={{ maxWidth: 1020, width: '96vw' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+              <h3 className="m-0 min-w-0 flex-1 text-base font-extrabold text-slate-900">
                 {previewDoc.title}
               </h3>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="flex w-full items-center gap-2 sm:w-auto">
                 <button
                   type="button"
-                  className="btn sm"
+                  className="btn sm flex-1 justify-center sm:flex-initial"
                   onClick={() => {
                     const win = window.open('', '_blank', 'width=980,height=780');
                     if (win) {
@@ -558,6 +661,7 @@ export default function ReportsPage() {
                 </button>
                 <button
                   type="button"
+                  className="modal-close shrink-0"
                   onClick={() => setPreviewDoc(null)}
                   style={{ border: 0, background: 'none', cursor: 'pointer' }}
                   aria-label="Tutup pratinjau"
