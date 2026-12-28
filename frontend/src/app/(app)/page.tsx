@@ -13,6 +13,12 @@ import {
 } from 'lucide-react';
 import { useAppProfile } from '@/components/layout/AppShell';
 import { apiRequest } from '@/lib/api';
+import {
+  formatAuditAction,
+  formatAuditRole,
+  formatAuditTarget,
+  splitAuditDateTimeWib,
+} from '@/lib/audit-format';
 import { useLang, type Lang } from '@/lib/i18n';
 
 interface DashboardModuleProgress {
@@ -72,20 +78,6 @@ function formatDateLocalized(iso: string | null, locale: string): string {
   }
 }
 
-function formatTimeShort(iso: string, locale: string): string {
-  try {
-    return new Intl.DateTimeFormat(locale, {
-      day: '2-digit',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'Asia/Jakarta',
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}
-
 function getWibGreeting(nama: string, lang: Lang): string {
   const hourStr = new Intl.DateTimeFormat('en-US', {
     hour: 'numeric',
@@ -122,9 +114,11 @@ interface DashboardActivityLog {
 function DashboardActivityPanel({
   logs,
   title,
+  canViewAudit,
 }: {
   logs: DashboardActivityLog[];
   title: string;
+  canViewAudit?: boolean;
 }) {
   const { tr, dateLocale } = useLang();
   const [tab, setTab] = useState<'all' | 'upload' | 'activity'>('all');
@@ -194,50 +188,59 @@ function DashboardActivityPanel({
       </div>
 
       <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
           <div className="upl-sec-subtitle" style={{ marginBottom: 0 }}>{title}</div>
-          <span style={{ fontSize: 11, color: '#94a3b8' }}>
-            {filtered.length} {tr('aktivitas', 'activities')}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 11, color: '#94a3b8' }}>
+              {filtered.length} {tr('aktivitas', 'activities')}
+            </span>
+            {canViewAudit && (
+              <Link href="/audit" style={{ fontSize: 11, fontWeight: 700, color: '#0a8f83', textDecoration: 'none' }}>
+                {tr('Semua →', 'All →')}
+              </Link>
+            )}
+          </div>
         </div>
-        <div className="upl-timeline-wrap">
+        <div className="upl-timeline-wrap" style={{ gap: 8 }}>
           {filtered.length === 0 ? (
             <div style={{ fontSize: 12, color: '#94a3b8', fontStyle: 'italic' }}>
               {tr('Belum ada aktivitas tercatat.', 'No activity recorded yet.')}
             </div>
           ) : (
-            filtered.slice(0, 12).map((log) => (
-              <div key={log.id_log} className="upl-timeline-item">
-                <div className="upl-timeline-dot" />
-                <div className="upl-timeline-head">
-                  {log.nama_lengkap} ({log.role_saat_aksi}) •{' '}
-                  {formatTimeShort(log.timestamp_aktivitas, dateLocale)}
-                </div>
-                <div className="upl-timeline-desc">{log.jenis_aksi}</div>
-                {log.objek_target && (
-                  <div
-                    style={{
-                      marginTop: 3,
-                      display: 'inline-block',
-                      fontSize: 10.5,
-                      fontWeight: 600,
-                      color: '#475569',
-                      background: '#f1f5f9',
-                      border: '1px solid #e2e8f0',
-                      borderRadius: 6,
-                      padding: '1px 7px',
-                      maxWidth: '100%',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                    title={log.objek_target}
-                  >
-                    {log.objek_target}
+            filtered.slice(0, 12).map((log) => {
+              const { date, time } = splitAuditDateTimeWib(log.timestamp_aktivitas, dateLocale, false);
+              return (
+                <div
+                  key={log.id_log}
+                  className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 transition hover:border-teal-600/30 hover:bg-white"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="text-xs font-bold leading-snug text-slate-900">
+                      {formatAuditAction(log.jenis_aksi, tr)}
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-teal-200/80 bg-teal-50 px-1.5 py-0.5 text-[10.5px] font-bold text-[#075e57]">
+                      <Clock size={10} />
+                      {time}
+                    </span>
                   </div>
-                )}
-              </div>
-            ))
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                    <span className="font-semibold text-slate-700">{log.nama_lengkap}</span>
+                    <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                      {formatAuditRole(log.role_saat_aksi, tr)}
+                    </span>
+                    <span>· {date}</span>
+                  </div>
+                  {log.objek_target && (
+                    <div
+                      className="mt-1.5 line-clamp-2 rounded-md border border-slate-200/80 bg-white px-2 py-1 text-[11px] text-slate-600"
+                      title={formatAuditTarget(log.objek_target, tr)}
+                    >
+                      {formatAuditTarget(log.objek_target, tr)}
+                    </div>
+                  )}
+                </div>
+              );
+            })
           )}
         </div>
       </div>
@@ -349,14 +352,20 @@ export default function DashboardPage() {
 
             <div className="card">
               <h2 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 700, color: '#0f172a' }}>
-                Mode Akses Read-Only Itjen
+                {tr('Mode Akses Baca Saja Itjen', 'Inspectorate Read-Only Access')}
               </h2>
               <p style={{ margin: 0, fontSize: 13, color: '#475569', lineHeight: 1.6 }}>
-                Sesuai ketentuan tata kelola pengawasan (RF-25), akun Inspektorat Jenderal memiliki akses baca penuh pada{' '}
+                {tr(
+                  'Sesuai ketentuan tata kelola pengawasan, akun Inspektorat Jenderal memiliki akses baca penuh pada ',
+                  'In accordance with supervision governance, the Inspectorate General account has full read access to ',
+                )}
                 <Link href="/repository" style={{ color: '#006a55', fontWeight: 700 }}>
-                  Repositori Eviden
+                  {tr('Repositori Eviden', 'Evidence Repository')}
                 </Link>{' '}
-                dan Audit Trail tanpa menampilkan metrik progres atau status approval internal.
+                {tr(
+                  'dan Jejak Audit tanpa menampilkan metrik progres atau status persetujuan internal.',
+                  'and Audit Trail without displaying internal progress metrics or approval statuses.',
+                )}
               </p>
             </div>
           </div>
@@ -364,6 +373,7 @@ export default function DashboardPage() {
           <DashboardActivityPanel
             logs={data.activity_logs}
             title={tr('RIWAYAT AKTIVITAS SISTEM', 'SYSTEM ACTIVITY LOG')}
+            canViewAudit={profile.permissions.aud?.can_view}
           />
         </div>
       </div>
@@ -615,6 +625,7 @@ export default function DashboardPage() {
         <DashboardActivityPanel
           logs={data.activity_logs}
           title={tr('RIWAYAT AKTIVITAS', 'ACTIVITY LOG')}
+          canViewAudit={profile.permissions.aud?.can_view}
         />
       </div>
     </div>

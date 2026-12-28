@@ -512,7 +512,7 @@ export default function RepositoryPage() {
     <div className="page-stack">
       <header className="hero">
         <div>
-          <h1>{tr('Repositori Eviden (Baca Saja)', 'Evidence Repository (Read-Only)')}</h1>
+          <h1>{tr('Repositori Eviden', 'Evidence Repository')}</h1>
           <p>{tr('Penelusuran arsip dokumen bukti kepatuhan internal lintas modul dan unit kerja.', 'Browse internal compliance evidence archives across modules and work units.')}</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

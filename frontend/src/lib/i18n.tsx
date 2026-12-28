@@ -57,6 +57,23 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.lang = lang;
   }, [lang]);
 
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      document.documentElement.classList.add('is-scrolling');
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        document.documentElement.classList.remove('is-scrolling');
+      }, 900);
+    };
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener('scroll', onScroll, { capture: true });
+      if (timer) clearTimeout(timer);
+      document.documentElement.classList.remove('is-scrolling');
+    };
+  }, []);
+
   const setLang = useCallback((next: Lang) => {
     if (typeof window === 'undefined') return;
     window.localStorage.setItem(STORAGE_KEY, next);

@@ -23,7 +23,13 @@
   --pu: #7c3aed;
   --pu-bg: #ede9fe;
   --side: #ffffff;
+  --scrollbar-thumb: transparent;
+  --scrollbar-track: transparent;
   box-sizing: border-box;
+}
+
+html.is-scrolling {
+  --scrollbar-thumb: rgba(13, 148, 136, 0.28);
 }
 
 @theme inline {
@@ -35,6 +41,41 @@
 
 * {
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --scrollbar-thumb: #000000;
+    --scrollbar-track: #ffffff;
+  }
+}
+
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
 }
 
 body {
@@ -2735,13 +2776,32 @@ body:has(.module-create-dialog[open]) {
   box-sizing: border-box;
   max-height: min(36rem, 78dvh);
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
-.dash-activity-aside > *,
-.upl-side-panel > * {
+.dash-activity-aside > :not(:last-child),
+.upl-side-panel > :not(:last-child) {
   flex-shrink: 0;
+}
+
+.dash-activity-aside > :last-child,
+.upl-side-panel > :last-child {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.dash-activity-aside .upl-timeline-wrap,
+.upl-side-panel .upl-timeline-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: auto;
+  padding-right: 4px;
 }
 
 /* ========================================================

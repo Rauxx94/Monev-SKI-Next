@@ -252,7 +252,7 @@ export default function EvidencePreviewModal({
                 className="fpv-card-title"
                 style={{ display: 'flex', alignItems: 'center', gap: 6 }}
               >
-                <History size={13} /> Riwayat Versi (Non-Destruktif)
+                <History size={13} /> Riwayat Versi
               </div>
               {loadingVersions ? (
                 <div style={{ fontSize: 12, color: '#64748b' }}>

@@ -40,7 +40,7 @@ const FEATURES = [
   { k: 'exp', n: 'Ekspor Laporan Akhir' },
   { k: 'aud', n: 'Audit Trail Sistem' },
   { k: 'usr', n: 'Pengguna & Peran' },
-  { k: 'hak', n: 'Hak Akses Matriks RBAC' },
+  { k: 'hak', n: 'Hak Akses Pengguna' },
 ] as const;
 
 const ACTIONS = [
@@ -132,7 +132,7 @@ export default function PermissionsPage() {
         copy[idx] = { ...copy[idx], [action]: nextVal };
         return copy;
       });
-      setSuccessMessage('Perubahan hak akses RBAC berhasil disimpan.');
+      setSuccessMessage('Perubahan hak akses berhasil disimpan.');
     } catch (error: unknown) {
       setErrorMessage(
         error instanceof Error ? error.message : 'Gagal memperbarui hak akses.',
@@ -144,7 +144,7 @@ export default function PermissionsPage() {
     <div className="page-stack">
       <header className="hero">
         <div>
-          <h1>{tr('Matriks Hak Akses (RBAC)', 'Access Rights Matrix (RBAC)')}</h1>
+          <h1>{tr('Matriks Hak Akses', 'Access Rights Matrix')}</h1>
           <p>{tr('Konfigurasi izin Lihat, Tambah, Ubah, Hapus, Unduh, dan Setujui per peran sistem.', 'Configure View, Create, Edit, Delete, Download, and Approve permissions per system role.')}</p>
         </div>
         <BackButton />
@@ -166,7 +166,7 @@ export default function PermissionsPage() {
         >
           {roles.map((r) => (
             <option key={r.id_role} value={r.id_role}>
-              {r.nama_role} ({r.id_role})
+              {r.nama_role}
             </option>
           ))}
         </select>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import {
   Check,
   ChevronLeft,
+  Clock,
   Download,
   Eye,
   FileText,
@@ -24,6 +25,12 @@ import TemplatePreviewModal from '@/components/common/TemplatePreviewModal';
 import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
 import EvidenceUploadModal from '@/components/evidence/EvidenceUploadModal';
 import { API_BASE_URL, apiRequest, trackActivity } from '@/lib/api';
+import {
+  formatAuditAction,
+  formatAuditRole,
+  formatAuditTarget,
+  splitAuditDateTimeWib,
+} from '@/lib/audit-format';
 import { useLang } from '@/lib/i18n';
 import { classifyReviewNote } from '@/lib/review-notes';
 import { getStageStatusMeta } from '@/lib/stage-status';
@@ -42,20 +49,6 @@ function formatDateIndo(iso: string | undefined): string {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
-      timeZone: 'Asia/Jakarta',
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}
-
-function formatTimeShort(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('id-ID', {
-      day: '2-digit',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
       timeZone: 'Asia/Jakarta',
     }).format(new Date(iso));
   } catch {
@@ -173,7 +166,7 @@ function getStatusBadge(
 }
 
 export default function EvidencePage() {
-  const { tr } = useLang();
+  const { tr, dateLocale } = useLang();
   const profile = useAppProfile();
   const perms = profile?.permissions.upl;
   const canEditModule = Boolean(profile?.permissions.mod.can_edit);
@@ -2082,45 +2075,47 @@ export default function EvidencePage() {
             </div>
 
             <div>
-              <div className="upl-sec-subtitle">RIWAYAT AKTIVITAS</div>
-              <div className="upl-timeline-wrap">
+              <div className="upl-sec-subtitle">{tr('RIWAYAT AKTIVITAS', 'ACTIVITY LOG')}</div>
+              <div className="upl-timeline-wrap" style={{ gap: 8 }}>
                 {filteredLogs.length === 0 ? (
                   <div style={{ fontSize: 12, color: '#94a3b8', fontStyle: 'italic' }}>
-                    Belum ada riwayat aktivitas pada modul ini.
+                    {tr('Belum ada riwayat aktivitas pada modul ini.', 'No activity recorded for this module.')}
                   </div>
                 ) : (
-                  filteredLogs.slice(0, 12).map((log) => (
-                    <div key={log.id_log} className="upl-timeline-item">
-                      <div className="upl-timeline-dot" />
-                      <div className="upl-timeline-head">
-                        {log.nama_lengkap} ({log.role_saat_aksi}) •{' '}
-                        {formatTimeShort(log.timestamp_aktivitas)}
-                      </div>
-                      <div className="upl-timeline-desc">{log.jenis_aksi}</div>
-                      {log.objek_target && (
-                        <div
-                          style={{
-                            marginTop: 3,
-                            display: 'inline-block',
-                            fontSize: 10.5,
-                            fontWeight: 600,
-                            color: '#475569',
-                            background: '#f1f5f9',
-                            border: '1px solid #e2e8f0',
-                            borderRadius: 6,
-                            padding: '1px 7px',
-                            maxWidth: '100%',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                          title={log.objek_target}
-                        >
-                          {log.objek_target}
+                  filteredLogs.slice(0, 12).map((log) => {
+                    const { date, time } = splitAuditDateTimeWib(log.timestamp_aktivitas, dateLocale, false);
+                    return (
+                      <div
+                        key={log.id_log}
+                        className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 transition hover:border-teal-600/30 hover:bg-white"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="text-xs font-bold leading-snug text-slate-900">
+                            {formatAuditAction(log.jenis_aksi, tr)}
+                          </div>
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-teal-200/80 bg-teal-50 px-1.5 py-0.5 text-[10.5px] font-bold text-[#075e57]">
+                            <Clock size={10} />
+                            {time}
+                          </span>
                         </div>
-                      )}
-                    </div>
-                  ))
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                          <span className="font-semibold text-slate-700">{log.nama_lengkap}</span>
+                          <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                            {formatAuditRole(log.role_saat_aksi, tr)}
+                          </span>
+                          <span>· {date}</span>
+                        </div>
+                        {log.objek_target && (
+                          <div
+                            className="mt-1.5 line-clamp-2 rounded-md border border-slate-200/80 bg-white px-2 py-1 text-[11px] text-slate-600"
+                            title={formatAuditTarget(log.objek_target, tr)}
+                          >
+                            {formatAuditTarget(log.objek_target, tr)}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
                 )}
               </div>
             </div>
