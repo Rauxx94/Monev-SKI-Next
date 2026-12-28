@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import BackButton from '@/components/common/BackButton';
 import { useAppProfile } from '@/components/layout/AppShell';
 import { apiRequest } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 
 interface RoleOption {
   id_role: string;
@@ -34,7 +35,7 @@ const FEATURES = [
   { k: 'upl', n: 'Upload Berkas Eviden' },
   { k: 'mon', n: 'Monitoring Upload Satker' },
   { k: 'rep', n: 'Repositori Eviden & Berkas' },
-  { k: 'rev', n: 'Review & Cross-check SKI' },
+  { k: 'rev', n: 'Reviu & Persetujuan SKI (Review & Approval)' },
   { k: 'apm', n: 'Approval Pimpinan (Kepala BBPK)' },
   { k: 'exp', n: 'Ekspor Laporan Akhir' },
   { k: 'aud', n: 'Audit Trail Sistem' },
@@ -52,6 +53,7 @@ const ACTIONS = [
 ] as const;
 
 export default function PermissionsPage() {
+  const { tr } = useLang();
   const canEdit = Boolean(useAppProfile()?.permissions.hak.can_edit);
   const [roles, setRoles] = useState<RoleOption[]>([]);
   const [permissions, setPermissions] = useState<RolePermissionRow[]>([]);
@@ -142,8 +144,8 @@ export default function PermissionsPage() {
     <div className="page-stack">
       <header className="hero">
         <div>
-          <h1>Matriks Hak Akses (RBAC)</h1>
-          <p>Konfigurasi izin Lihat, Tambah, Ubah, Hapus, Unduh, dan Setujui per peran sistem.</p>
+          <h1>{tr('Matriks Hak Akses (RBAC)', 'Access Rights Matrix (RBAC)')}</h1>
+          <p>{tr('Konfigurasi izin Lihat, Tambah, Ubah, Hapus, Unduh, dan Setujui per peran sistem.', 'Configure View, Create, Edit, Delete, Download, and Approve permissions per system role.')}</p>
         </div>
         <BackButton />
       </header>
@@ -153,7 +155,7 @@ export default function PermissionsPage() {
 
       <section className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
         <label htmlFor="sel-hak-role" style={{ fontSize: 12.5, fontWeight: 700, color: '#075e57' }}>
-          PILIH PERAN PEGAWAI YANG DIKELOLA HAK AKSESNYA:
+          {tr('PILIH PERAN PEGAWAI YANG DIKELOLA HAK AKSESNYA:', 'SELECT EMPLOYEE ROLE TO CONFIGURE PERMISSIONS:')}
         </label>
         <select
           id="sel-hak-role"

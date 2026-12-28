@@ -5,9 +5,12 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Lock, User, AlertCircle, Loader2, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { API_BASE_URL } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
+import { LanguageSwitch } from '@/components/layout/LanguageSwitch';
 
 export default function LoginPage() {
   const router = useRouter();
+  const { tr } = useLang();
   const [nipUsername, setNipUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -118,10 +121,10 @@ export default function LoginPage() {
 
           <div className="mt-4 hidden flex-wrap gap-2 md:flex">
             {[
-              'Jadwal Pengawasan',
-              'Upload & Tindak Lanjut',
-              'Review & Approval',
-              'Audit Trail',
+              tr('Jadwal Pengawasan', 'Supervision Schedule'),
+              tr('Unggah & Tindak Lanjut', 'Upload & Follow-Up'),
+              tr('Reviu & Persetujuan', 'Review & Approval'),
+              tr('Jejak Audit', 'Audit Trail'),
             ].map((pill) => (
               <span
                 key={pill}
@@ -133,19 +136,27 @@ export default function LoginPage() {
           </div>
 
           <p className="mt-2 max-w-[460px] text-[13px] leading-relaxed text-teal-50/95 md:mt-5 md:text-[15.5px]">
-            Monitoring review, tindak lanjut, dan repositori eviden Satuan
-            Kepatuhan Internal dalam satu tempat.
+            {tr(
+              'Pemantauan reviu, tindak lanjut, dan repositori eviden Satuan Kepatuhan Internal dalam satu tempat.',
+              'Monitor reviews, follow-ups, and Internal Compliance Unit evidence repository in one place.',
+            )}
           </p>
 
           <div className="my-5 hidden h-px max-w-[460px] bg-white/20 md:block" />
           <p className="hidden text-xs text-teal-100/80 md:block">
-            Sekretariat Jenderal, Kementerian Kesehatan RI · (021) 7657625
+            {tr(
+              'Sekretariat Jenderal, Kementerian Kesehatan RI · (021) 7657625',
+              'Secretariat General, Ministry of Health RI · (021) 7657625',
+            )}
           </p>
         </div>
       </section>
 
       {/* Right Login Card Panel */}
       <section className="relative flex flex-1 items-center justify-center overflow-hidden bg-[#f4f8f7] px-4 py-6 md:px-8 md:py-10">
+        <div className="absolute right-4 top-4 z-20 md:right-6 md:top-6">
+          <LanguageSwitch />
+        </div>
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-teal-500/5"
@@ -157,10 +168,10 @@ export default function LoginPage() {
 
         <div className="relative z-10 w-full max-w-[400px] rounded-[20px] border border-slate-200/80 bg-white p-6 shadow-[0_14px_40px_rgba(15,23,42,0.08)] md:p-8">
           <h2 className="mb-1 text-[23px] font-bold tracking-tight text-slate-900">
-            Masuk MONEV SKI
+            {tr('Masuk MONEV SKI', 'Sign In to MONEV SKI')}
           </h2>
           <p className="mb-5 text-[13px] text-slate-500">
-            Gunakan akun pegawai penugasan BBPK Jakarta.
+            {tr('Gunakan akun pegawai penugasan BBPK Jakarta.', 'Use your assigned BBPK Jakarta employee account.')}
           </p>
 
           {errorMessage && (
@@ -172,7 +183,7 @@ export default function LoginPage() {
 
           <form onSubmit={handleLogin}>
             <label className="block text-xs font-semibold text-slate-600">
-              NIP / Username
+              {tr('NIP / Nama Pengguna', 'NIP / Username')}
             </label>
             <div className="relative mb-3.5 mt-1.5">
               <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-[#0a8f83]">
@@ -183,13 +194,13 @@ export default function LoginPage() {
                 required
                 value={nipUsername}
                 onChange={(e) => setNipUsername(e.target.value)}
-                placeholder="Username atau NIP"
+                placeholder={tr('Nama pengguna atau NIP', 'Username or NIP')}
                 className="h-[46px] w-full rounded-xl border border-slate-200 bg-slate-50 px-11 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#0d9488] focus:bg-white focus:ring-2 focus:ring-[#0d9488]/10"
               />
             </div>
 
             <label className="block text-xs font-semibold text-slate-600">
-              Kata Sandi
+              {tr('Kata Sandi', 'Password')}
             </label>
             <div className="relative mb-5 mt-1.5">
               <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-[#0a8f83]">
@@ -221,19 +232,19 @@ export default function LoginPage() {
               {loading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Memverifikasi...</span>
+                  <span>{tr('Memverifikasi...', 'Verifying...')}</span>
                 </>
               ) : (
                 <>
                   <ShieldCheck className="h-[18px] w-[18px]" />
-                  <span>Masuk ke Sistem</span>
+                  <span>{tr('Masuk ke Sistem', 'Sign In')}</span>
                 </>
               )}
             </button>
           </form>
 
           <p className="mt-4 text-center text-[11.5px] text-slate-500">
-            Belum punya akses? Hubungi admin SKI. ·{' '}
+            {tr('Belum punya akses? Hubungi admin SKI.', 'Need access? Contact SKI admin.')} ·{' '}
             <a
               href="https://portal.bbpkjakarta.or.id"
               target="_blank"

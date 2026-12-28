@@ -8,6 +8,7 @@ import { useAppProfile } from '@/components/layout/AppShell';
 import LeaderDecisionModal from '@/components/approvals/LeaderDecisionModal';
 import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
 import { apiRequest } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 import { classifyReviewNote } from '@/lib/review-notes';
 import { getStageStatusMeta } from '@/lib/stage-status';
 import type {
@@ -54,6 +55,7 @@ function toEvidenceItem(item: ApprovalQueueItem): EvidenceItem {
 }
 
 export default function ApprovalsPage() {
+  const { lang, tr } = useLang();
   const profile = useAppProfile();
   const canApprove = Boolean(profile?.permissions.apm.can_approve);
 
@@ -251,9 +253,12 @@ export default function ApprovalsPage() {
     <div className="apm-shell">
       <header className="hero" style={{ marginBottom: 4 }}>
         <div>
-          <h1>Approval &amp; Disposisi Pimpinan</h1>
+          <h1>{tr('Persetujuan & Disposisi Pimpinan', 'Leader Approval & Disposition')}</h1>
           <p>
-            Tinjau eviden hasil verifikasi Tim SKI, berikan persetujuan, atau kirim instruksi disposisi.
+            {tr(
+              'Tinjau eviden hasil verifikasi Tim SKI, berikan persetujuan, atau kirim instruksi disposisi.',
+              'Review SKI-verified evidence, grant approval, or send disposition instructions.',
+            )}
           </p>
         </div>
         <BackButton />
@@ -269,7 +274,7 @@ export default function ApprovalsPage() {
             className={`apm-tab ${activeTab === 'pending' ? 'active' : ''}`}
             onClick={() => setActiveTab('pending')}
           >
-            <span>Menunggu Approval</span>
+            <span>{tr('Menunggu Persetujuan', 'Awaiting Approval')}</span>
             <span className="apm-count">{counts.pending.length}</span>
           </button>
           <button
@@ -277,7 +282,7 @@ export default function ApprovalsPage() {
             className={`apm-tab ${activeTab === 'approved' ? 'active' : ''}`}
             onClick={() => setActiveTab('approved')}
           >
-            <span>Telah Disetujui</span>
+            <span>{tr('Telah Disetujui', 'Approved')}</span>
             <span className="apm-count">{counts.approved.length}</span>
           </button>
           <button
@@ -285,7 +290,7 @@ export default function ApprovalsPage() {
             className={`apm-tab ${activeTab === 'revision' ? 'active' : ''}`}
             onClick={() => setActiveTab('revision')}
           >
-            <span>Perlu Revisi PIC</span>
+            <span>{tr('Perlu Revisi PIC', 'Needs PIC Revision')}</span>
             <span className="apm-count revision">{counts.revision.length}</span>
           </button>
         </div>
@@ -297,7 +302,7 @@ export default function ApprovalsPage() {
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari modul / unit..."
+            placeholder={tr('Cari modul / unit...', 'Search module / unit...')}
           />
         </label>
       </div>
@@ -444,6 +449,7 @@ export default function ApprovalsPage() {
                         tahapAktif: item.tahap_aktif,
                         targetTahap: item.target_tahap,
                         jadwalTahapan: item.jadwal_tahapan,
+                        lang,
                       });
                       return (
                       <article

@@ -28,6 +28,7 @@ import ModuleSchedules from '@/components/modules/ModuleSchedules';
 import { useAppProfile } from '@/components/layout/AppShell';
 import TemplatePreviewModal from '@/components/common/TemplatePreviewModal';
 import { API_BASE_URL, apiRequest } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 import type {
   IndicatorRecord,
   ModuleRecord,
@@ -81,6 +82,7 @@ function formatDateIndo(iso: string | undefined): string {
 }
 
 export default function ModulesPage() {
+  const { tr } = useLang();
   const createDialog = useRef<HTMLDialogElement>(null);
   const [creating, setCreating] = useState(false);
   const [creatingBusy, setCreatingBusy] = useState(false);
@@ -957,7 +959,7 @@ export default function ModulesPage() {
                             color: indicator.is_mandatory ? '#e11d48' : '#64748b',
                           }}
                         >
-                          {indicator.is_mandatory ? 'Wajib' : 'Opsional'}
+                          {indicator.is_mandatory ? tr('Wajib', 'Required') : tr('Opsional', 'Optional')}
                         </span>
                       </div>
                       {indicator.guide_notes && (
@@ -989,7 +991,7 @@ export default function ModulesPage() {
                           cursor: 'pointer',
                         }}
                       >
-                        Edit
+                        {tr('Ubah', 'Edit')}
                       </button>
                     )}
                     {permissions?.can_delete && (
@@ -1046,8 +1048,8 @@ export default function ModulesPage() {
     <div className="page-stack">
       <header className="hero">
         <div>
-          <h1>Master Modul &amp; Template</h1>
-          <p>Kelola modul pengawasan, indikator, template acuan, dan status publikasi.</p>
+          <h1>{tr('Master Modul & Format Acuan', 'Master Modules & Templates')}</h1>
+          <p>{tr('Kelola modul pengawasan, indikator, format acuan, dan status publikasi.', 'Manage supervision modules, indicators, reference templates, and publication status.')}</p>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <div className="upl-view-tabs">
@@ -1056,14 +1058,14 @@ export default function ModulesPage() {
               className={`upl-view-btn ${viewMode === 'card' ? 'on' : ''}`}
               onClick={() => setViewMode('card')}
             >
-              <LayoutGrid size={14} /> Kartu
+              <LayoutGrid size={14} /> {tr('Kartu', 'Card')}
             </button>
             <button
               type="button"
               className={`upl-view-btn ${viewMode === 'table' ? 'on' : ''}`}
               onClick={() => setViewMode('table')}
             >
-              <Table2 size={14} /> Tabel
+              <Table2 size={14} /> {tr('Tabel', 'Table')}
             </button>
           </div>
           {permissions?.can_create && profile?.permissions.jdw?.can_create && profile.permissions.jdw.can_view && (
@@ -1071,7 +1073,7 @@ export default function ModulesPage() {
               setCreating(true);
               createDialog.current?.showModal();
             }}>
-              <Plus size={16} /> Tambah Modul Baru
+              <Plus size={16} /> {tr('Tambah Modul Baru', 'Add New Module')}
             </button>
           )}
         </div>
@@ -1116,7 +1118,7 @@ export default function ModulesPage() {
             <input
               type="text"
               className="mod-search-input"
-              placeholder="Cari modul atau unit PIC..."
+              placeholder={tr('Cari modul atau unit PIC...', 'Search module or PIC unit...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -1128,21 +1130,21 @@ export default function ModulesPage() {
               className={`mod-filter-btn ${statusFilter === 'all' ? 'on' : ''}`}
               onClick={() => setStatusFilter('all')}
             >
-              Semua Modul ({counts.total})
+              {tr('Semua Modul', 'All Modules')} ({counts.total})
             </button>
             <button
               type="button"
               className={`mod-filter-btn ${statusFilter === 'terbit' ? 'on' : ''}`}
               onClick={() => setStatusFilter('terbit')}
             >
-              Terbit ({counts.terbit})
+              {tr('Terbit', 'Published')} ({counts.terbit})
             </button>
             <button
               type="button"
               className={`mod-filter-btn ${statusFilter === 'draf' ? 'on' : ''}`}
               onClick={() => setStatusFilter('draf')}
             >
-              Draf ({counts.draf})
+              {tr('Draf', 'Draft')} ({counts.draf})
             </button>
           </div>
 
@@ -1151,7 +1153,7 @@ export default function ModulesPage() {
             value={unitFilter}
             onChange={(e) => setUnitFilter(e.target.value)}
           >
-            <option value="all">Semua Unit Kerja PIC</option>
+            <option value="all">{tr('Semua Unit Kerja PIC', 'All PIC Work Units')}</option>
             {units.map((u) => (
               <option key={u.id_unit} value={u.id_unit}>
                 {u.nama_unit}
@@ -1266,7 +1268,7 @@ export default function ModulesPage() {
                     className="mod-card-btn-primary"
                     onClick={() => openModuleWorkspace(module)}
                   >
-                    Kelola Modul
+                    {tr('Kelola Modul', 'Manage Module')}
                   </button>
                   {permissions?.can_edit && (
                     <button
@@ -1274,7 +1276,7 @@ export default function ModulesPage() {
                       className="mod-card-btn-outline"
                       onClick={() => void toggleStatus(module)}
                     >
-                      {module.status_template === 'terbit' ? 'Tarik Draf' : 'Terbitkan'}
+                      {module.status_template === 'terbit' ? tr('Tarik Draf', 'Unpublish') : tr('Terbitkan', 'Publish')}
                     </button>
                   )}
                 </div>

@@ -19,6 +19,7 @@ import { useAppProfile } from '@/components/layout/AppShell';
 import ConfirmModal, { type ConfirmDialogState } from '@/components/common/ConfirmModal';
 import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
 import { API_BASE_URL, apiRequest, trackActivity } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 import type { EvidenceItem } from '@/types/evidence';
 
 interface RepositoryRow extends EvidenceItem {
@@ -78,6 +79,7 @@ function formatDateIndo(iso: string) {
 }
 
 export default function RepositoryPage() {
+  const { tr } = useLang();
   const repPerms = useAppProfile()?.permissions.rep;
   const canDownload = Boolean(repPerms?.can_download);
   const canDelete = Boolean(repPerms?.can_delete);
@@ -510,8 +512,8 @@ export default function RepositoryPage() {
     <div className="page-stack">
       <header className="hero">
         <div>
-          <h1>Repositori Eviden (Read-Only)</h1>
-          <p>Penelusuran arsip dokumen bukti kepatuhan internal lintas modul dan unit kerja.</p>
+          <h1>{tr('Repositori Eviden (Baca Saja)', 'Evidence Repository (Read-Only)')}</h1>
+          <p>{tr('Penelusuran arsip dokumen bukti kepatuhan internal lintas modul dan unit kerja.', 'Browse internal compliance evidence archives across modules and work units.')}</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <div className="upl-view-tabs">
@@ -520,21 +522,21 @@ export default function RepositoryPage() {
               className={`upl-view-btn ${viewMode === 'folder' ? 'on' : ''}`}
               onClick={() => setViewMode('folder')}
             >
-              <Folder size={14} /> Folder per Modul
+              <Folder size={14} /> {tr('Folder per Modul', 'Folders by Module')}
             </button>
             <button
               type="button"
               className={`upl-view-btn ${viewMode === 'all' ? 'on' : ''}`}
               onClick={() => setViewMode('all')}
             >
-              <List size={14} /> Semua File
+              <List size={14} /> {tr('Semua Berkas', 'All Files')}
             </button>
           </div>
           <div className="rev-search-box">
             <Search size={15} color="#94a3b8" />
             <input
               type="text"
-              placeholder="Cari berkas, modul, kategori..."
+              placeholder={tr('Cari berkas, modul, kategori...', 'Search files, modules, categories...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />

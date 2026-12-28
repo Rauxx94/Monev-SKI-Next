@@ -5,6 +5,7 @@ import { ChevronLeft, Plus, Search } from 'lucide-react';
 import { useAppProfile } from '@/components/layout/AppShell';
 import ConfirmModal, { type ConfirmDialogState } from '@/components/common/ConfirmModal';
 import { apiRequest } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 
 interface UserListItem {
   id_user: string;
@@ -24,6 +25,7 @@ interface UsersResponse {
 }
 
 export default function UsersPage() {
+  const { tr } = useLang();
   const perms = useAppProfile()?.permissions.usr;
   const canCreate = Boolean(perms?.can_create);
   const canEdit = Boolean(perms?.can_edit);
@@ -345,12 +347,12 @@ export default function UsersPage() {
     <div className="page-stack">
       <header className="hero">
         <div>
-          <h1>Pengguna &amp; Peran</h1>
-          <p>Kelola akun pegawai, peran akses, penempatan unit kerja PIC, dan status aktif.</p>
+          <h1>{tr('Pengguna & Peran', 'Users & Roles')}</h1>
+          <p>{tr('Kelola akun pegawai, peran akses, penempatan unit kerja PIC, dan status aktif.', 'Manage employee accounts, access roles, PIC work unit assignment, and active status.')}</p>
         </div>
         {canCreate && (
           <button type="button" className="btn" onClick={openAddForm}>
-            <Plus size={16} /> Tambah Pegawai
+            <Plus size={16} /> {tr('Tambah Pegawai', 'Add Employee')}
           </button>
         )}
       </header>
@@ -363,7 +365,7 @@ export default function UsersPage() {
           <Search size={15} color="#94a3b8" />
           <input
             type="text"
-            placeholder="Cari nama, NIP/username, atau unit..."
+            placeholder={tr('Cari nama, NIP/nama pengguna, atau unit...', 'Search name, NIP/username, or unit...')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -373,7 +375,7 @@ export default function UsersPage() {
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value)}
         >
-          <option value="all">Semua Peran</option>
+          <option value="all">{tr('Semua Peran', 'All Roles')}</option>
           {data.roles.map((r) => (
             <option key={r.id_role} value={r.id_role}>
               {r.nama_role}

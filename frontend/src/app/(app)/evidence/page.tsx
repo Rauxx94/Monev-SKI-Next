@@ -24,6 +24,7 @@ import TemplatePreviewModal from '@/components/common/TemplatePreviewModal';
 import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
 import EvidenceUploadModal from '@/components/evidence/EvidenceUploadModal';
 import { API_BASE_URL, apiRequest, trackActivity } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 import { classifyReviewNote } from '@/lib/review-notes';
 import { getStageStatusMeta } from '@/lib/stage-status';
 import type {
@@ -172,6 +173,7 @@ function getStatusBadge(
 }
 
 export default function EvidencePage() {
+  const { tr } = useLang();
   const profile = useAppProfile();
   const perms = profile?.permissions.upl;
   const canEditModule = Boolean(profile?.permissions.mod.can_edit);
@@ -677,7 +679,9 @@ export default function EvidencePage() {
                 setDetail(null);
               }}
             >
-              {profile?.role === 'role-adm' ? 'Superadmin Eviden' : 'Eviden PIC'}
+              {profile?.role === 'role-adm'
+                ? tr('Admin Eviden', 'Evidence Admin')
+                : tr('Eviden PIC', 'PIC Evidence')}
             </span>
             <span className="upl-crumb-sep">›</span>
             <select
@@ -721,7 +725,7 @@ export default function EvidencePage() {
               <input
                 type="text"
                 className="upl-search-input"
-                placeholder="Cari berkas atau indikator..."
+                placeholder={tr('Cari berkas atau indikator...', 'Search files or indicators...')}
                 value={detailSearch}
                 onChange={(e) => setDetailSearch(e.target.value)}
               />
@@ -739,7 +743,7 @@ export default function EvidencePage() {
                 className={`upl-view-btn ${viewMode === 'daftar' ? 'on' : ''}`}
                 onClick={() => setViewMode('daftar')}
               >
-                <List size={14} /> Daftar
+                <List size={14} /> {tr('Daftar', 'List')}
               </button>
             </div>
           </div>
@@ -2430,8 +2434,8 @@ export default function EvidencePage() {
                               {ev?.status_eviden === 't'
                                 ? `Kirim Eviden Tahap ${detail.schedule.tahap_aktif ?? 2}`
                                 : ev
-                                  ? 'Ubah / Upload Folder & Link GDrive'
-                                  : 'Upload Folder / File / Link GDrive'}
+                                  ? tr('Ubah / Unggah Folder & Tautan Google Drive', 'Change / Upload Folder & Google Drive Link')
+                                  : tr('Unggah Folder / Berkas / Tautan Google Drive', 'Upload Folder / File / Google Drive Link')}
                             </button>
                           )}
                         {canEditModule && (
@@ -2446,11 +2450,11 @@ export default function EvidencePage() {
                               });
                             }}
                           >
-                            <Pencil size={13} /> Edit Indikator
+                            <Pencil size={13} /> {tr('Ubah Indikator', 'Edit Indicator')}
                           </button>
                         )}
                         <button type="button" className="btn sm" onClick={() => setIndDetailTarget(null)}>
-                          Tutup
+                          {tr('Tutup', 'Close')}
                         </button>
                       </div>
                     </div>

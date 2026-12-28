@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useAppProfile } from '@/components/layout/AppShell';
 import { apiRequest } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 
 interface ProfileResponse {
   id_user: string;
@@ -36,6 +37,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 export default function ProfilePage() {
+  const { tr } = useLang();
   const sessionProfile = useAppProfile();
   const [idUser, setIdUser] = useState(sessionProfile?.id_user ?? '');
   const [namaLengkap, setNamaLengkap] = useState(sessionProfile?.nama_lengkap ?? '');
@@ -151,11 +153,11 @@ export default function ProfilePage() {
         }}
       >
         <Link href="/" className="btn o sm" style={{ textDecoration: 'none' }}>
-          <ArrowLeft size={14} /> Kembali ke Dashboard
+          <ArrowLeft size={14} /> {tr('Kembali ke Dasbor', 'Back to Dashboard')}
         </Link>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className="tag ok" style={{ fontWeight: 700, fontSize: 12 }}>
-            Akun Aktif Terverifikasi
+            {tr('Akun Aktif Terverifikasi', 'Verified Active Account')}
           </span>
           <span className="tag" style={{ fontWeight: 700, fontSize: 12 }}>
             {humanRole}
@@ -480,14 +482,17 @@ export default function ProfilePage() {
               }}
             >
               <Lock size={15} />
-              2. Ubah Kata Password (Opsional)
+              {tr('2. Ubah Kata Sandi (Opsional)', '2. Change Password (Optional)')}
             </h4>
             <p style={{ margin: '0 0 14px', fontSize: 12, color: '#64748b' }}>
-              Kosongkan seluruh kolom kata sandi di bawah jika Anda tidak ingin mengubah kata sandi akun saat ini.
+              {tr(
+                'Kosongkan seluruh kolom kata sandi di bawah jika Anda tidak ingin mengubah kata sandi akun saat ini.',
+                'Leave all password fields below empty if you do not want to change your current password.',
+              )}
             </p>
 
             <div className="field" style={{ marginBottom: 14 }}>
-              <label htmlFor="prof-cur-pass">Kata Sandi Saat Ini</label>
+              <label htmlFor="prof-cur-pass">{tr('Kata Sandi Saat Ini', 'Current Password')}</label>
               <div style={{ display: 'flex', gap: 6 }}>
                 <input
                   id="prof-cur-pass"

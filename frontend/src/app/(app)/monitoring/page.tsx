@@ -5,6 +5,7 @@ import { Eye, Search } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
 import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
 import { apiRequest } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 import type { EvidenceItem } from '@/types/evidence';
 
 interface MonitoringRow extends EvidenceItem {
@@ -29,6 +30,7 @@ function formatDateIndo(iso: string): string {
 }
 
 export default function MonitoringPage() {
+  const { tr } = useLang();
   const [rows, setRows] = useState<MonitoringRow[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [previewTarget, setPreviewTarget] = useState<EvidenceItem | null>(null);
@@ -71,8 +73,8 @@ export default function MonitoringPage() {
     <div className="page-stack">
       <header className="hero">
         <div>
-          <h1>Monitoring Upload Eviden</h1>
-          <p>Pantau seluruh berkas eviden yang masuk dari unit kerja PIC secara terpusat.</p>
+          <h1>{tr('Pemantauan Unggahan Eviden', 'Evidence Upload Monitoring')}</h1>
+          <p>{tr('Pantau seluruh berkas eviden yang masuk dari unit kerja PIC secara terpusat.', 'Centrally monitor all incoming evidence files from PIC work units.')}</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <BackButton />
@@ -80,7 +82,7 @@ export default function MonitoringPage() {
             <Search size={15} color="#94a3b8" />
             <input
             type="text"
-            placeholder="Cari berkas, modul, atau unit..."
+            placeholder={tr('Cari berkas, modul, atau unit...', 'Search file, module, or unit...')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -92,7 +94,7 @@ export default function MonitoringPage() {
 
       <section className="card">
         {loading ? (
-          <p className="empty-state">Memuat data monitoring...</p>
+          <p className="empty-state">{tr('Memuat data pemantauan...', 'Loading monitoring data...')}</p>
         ) : filtered.length === 0 ? (
           <p className="empty-state">Belum ada berkas eviden yang diunggah.</p>
         ) : (

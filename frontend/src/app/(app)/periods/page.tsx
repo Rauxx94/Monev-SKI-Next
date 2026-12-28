@@ -6,6 +6,7 @@ import BackButton from '@/components/common/BackButton';
 import ConfirmModal, { type ConfirmDialogState } from '@/components/common/ConfirmModal';
 import { useAppProfile } from '@/components/layout/AppShell';
 import { apiRequest } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 import type { PeriodRecord } from '@/types/master-data';
 
 const CYCLES: PeriodRecord['siklus'][] = [
@@ -17,6 +18,7 @@ const CYCLES: PeriodRecord['siklus'][] = [
 
 export default function PeriodsPage() {
   const permissions = useAppProfile()?.permissions.jdw;
+  const { tr } = useLang();
   const [periods, setPeriods] = useState<PeriodRecord[]>([]);
   const [name, setName] = useState('');
   const [cycle, setCycle] = useState<PeriodRecord['siklus']>('Tahunan');
@@ -161,8 +163,8 @@ export default function PeriodsPage() {
     <div className="page-stack">
       <header className="hero">
         <div>
-          <h1>Periode Pengawasan</h1>
-          <p>Atur siklus Bulanan, Triwulan, Semester, atau Tahunan.</p>
+          <h1>{tr('Periode Pengawasan', 'Supervision Periods')}</h1>
+          <p>{tr('Atur siklus Bulanan, Triwulan, Semester, atau Tahunan.', 'Configure Monthly, Quarterly, Semester, or Annual cycles.')}</p>
         </div>
         <BackButton />
       </header>
@@ -173,20 +175,20 @@ export default function PeriodsPage() {
       <section className="card">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <h2 className="text-base font-bold text-slate-800">Daftar Periode</h2>
-            <span className="tag">{periods.length} periode</span>
+            <h2 className="text-base font-bold text-slate-800">{tr('Daftar Periode', 'Period List')}</h2>
+            <span className="tag">{periods.length} {tr('periode', 'periods')}</span>
           </div>
           {permissions?.can_create && (
             <button className="btn" onClick={openCreateModal} type="button">
               <Plus size={16} />
-              Tambah Periode
+              {tr('Tambah Periode', 'Add Period')}
             </button>
           )}
         </div>
         {loading ? (
-          <p className="empty-state">Memuat periode...</p>
+          <p className="empty-state">{tr('Memuat periode...', 'Loading periods...')}</p>
         ) : periods.length === 0 ? (
-          <p className="empty-state">Belum ada periode pengawasan.</p>
+          <p className="empty-state">{tr('Belum ada periode pengawasan.', 'No supervision periods yet.')}</p>
         ) : (
           <>
             {/* Mobile Card Layout */}
@@ -201,7 +203,7 @@ export default function PeriodsPage() {
                       {period.nama_periode}
                     </div>
                     <span className="tag shrink-0">
-                      {period.jumlah_review ?? 1}x Review
+                      {period.jumlah_review ?? 1}x {tr('Reviu', 'Review')}
                     </span>
                   </div>
                   <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
@@ -216,7 +218,7 @@ export default function PeriodsPage() {
                           onClick={() => openEditModal(period)}
                           type="button"
                         >
-                          <Pencil size={13} /> Ubah
+                          <Pencil size={13} /> {tr('Ubah', 'Edit')}
                         </button>
                       )}
                       {permissions.can_delete && (
@@ -225,7 +227,7 @@ export default function PeriodsPage() {
                           onClick={() => void remove(period)}
                           type="button"
                         >
-                          <Trash2 size={13} /> Hapus
+                          <Trash2 size={13} /> {tr('Hapus', 'Delete')}
                         </button>
                       )}
                     </div>
@@ -303,17 +305,22 @@ export default function PeriodsPage() {
             >
               <div>
                 <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>
-                  {editingId ? 'Ubah Periode Pengawasan' : 'Tambah Periode Pengawasan'}
+                  {editingId
+                    ? tr('Ubah Periode Pengawasan', 'Edit Supervision Period')
+                    : tr('Tambah Periode Pengawasan', 'Add Supervision Period')}
                 </h2>
                 <p style={{ margin: '2px 0 0', fontSize: 12, color: '#64748b' }}>
-                  Atur nama, siklus, tahun, dan target jumlah putaran review.
+                  {tr(
+                    'Atur nama, siklus, tahun, dan target jumlah putaran reviu.',
+                    'Set name, cycle, year, and target review rounds.',
+                  )}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={resetForm}
                 style={{ border: 0, background: 'none', cursor: 'pointer', color: '#64748b' }}
-                aria-label="Tutup modal"
+                aria-label={tr('Tutup modal', 'Close modal')}
               >
                 <X size={18} />
               </button>
@@ -321,20 +328,20 @@ export default function PeriodsPage() {
 
             <form className="page-stack" style={{ gap: 12 }} onSubmit={submit}>
               <div className="field">
-                <label htmlFor="period-name">Nama periode</label>
+                <label htmlFor="period-name">{tr('Nama periode', 'Period name')}</label>
                 <input
                   id="period-name"
                   maxLength={100}
                   required
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="Contoh: Triwulan I 2027"
+                  placeholder={tr('Contoh: Triwulan I 2027', 'Example: Q1 2027')}
                 />
               </div>
 
               <div className="form-grid" style={{ gap: 12 }}>
                 <div className="field">
-                  <label htmlFor="period-cycle">Siklus</label>
+                  <label htmlFor="period-cycle">{tr('Siklus', 'Cycle')}</label>
                   <select
                     id="period-cycle"
                     value={cycle}
@@ -344,7 +351,7 @@ export default function PeriodsPage() {
                   </select>
                 </div>
                 <div className="field">
-                  <label htmlFor="period-year">Tahun</label>
+                  <label htmlFor="period-year">{tr('Tahun', 'Year')}</label>
                   <input
                     id="period-year"
                     max="9999"
@@ -358,7 +365,7 @@ export default function PeriodsPage() {
               </div>
 
               <div className="field">
-                <label htmlFor="period-jumlah-review">Target Jumlah Review (per Periode)</label>
+                <label htmlFor="period-jumlah-review">{tr('Target Jumlah Reviu (per Periode)', 'Target Review Rounds (per Period)')}</label>
                 <input
                   id="period-jumlah-review"
                   max="24"
@@ -383,7 +390,7 @@ export default function PeriodsPage() {
                 }}
               >
                 <button className="btn o" onClick={resetForm} type="button">
-                  Batal
+                  {tr('Batal', 'Cancel')}
                 </button>
                 <button
                   className="btn"

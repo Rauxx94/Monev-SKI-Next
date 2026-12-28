@@ -34,6 +34,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { API_BASE_URL } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
+import { LanguageSwitch } from '@/components/layout/LanguageSwitch';
 
 const MENU_KEYS = [
   'dash',
@@ -107,61 +109,58 @@ interface NotificationsSummary {
   upcoming_deadlines: UpcomingDeadlineItem[];
 }
 
-function formatDeadlineDate(iso: string) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '-';
-  return date.toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-}
-
 interface MenuItem {
   key: MenuKey;
   label: string;
+  labelEn: string;
   href: string | null;
   icon: LucideIcon;
 }
 
 interface MenuGroup {
   title: string;
+  titleEn: string;
   items: MenuItem[];
 }
 
 const MENU_GROUPS: MenuGroup[] = [
   {
     title: 'Utama',
-    items: [{ key: 'dash', label: 'Dashboard', href: '/', icon: LayoutDashboard }],
+    titleEn: 'Main',
+    items: [{ key: 'dash', label: 'Dasbor', labelEn: 'Dashboard', href: '/', icon: LayoutDashboard }],
   },
   {
     title: 'Pengawasan',
+    titleEn: 'Supervision',
     items: [
-      { key: 'mod', label: 'Master Modul & Template', href: '/modules', icon: Layers },
-      { key: 'jdw', label: 'Periode Pengawasan', href: '/periods', icon: CalendarDays },
-      { key: 'upl', label: 'Upload Eviden', href: '/evidence', icon: Upload },
-      { key: 'mon', label: 'Monitoring Upload', href: '/monitoring', icon: Monitor },
-      { key: 'rep', label: 'Repositori Eviden', href: '/repository', icon: FolderOpen },
+      { key: 'mod', label: 'Master Modul & Format Acuan', labelEn: 'Master Modules & Templates', href: '/modules', icon: Layers },
+      { key: 'jdw', label: 'Periode Pengawasan', labelEn: 'Supervision Periods', href: '/periods', icon: CalendarDays },
+      { key: 'upl', label: 'Unggah Eviden', labelEn: 'Upload Evidence', href: '/evidence', icon: Upload },
+      { key: 'mon', label: 'Pemantauan Unggahan', labelEn: 'Upload Monitoring', href: '/monitoring', icon: Monitor },
+      { key: 'rep', label: 'Repositori Eviden', labelEn: 'Evidence Repository', href: '/repository', icon: FolderOpen },
     ],
   },
   {
     title: 'Verifikasi',
+    titleEn: 'Verification',
     items: [
-      { key: 'rev', label: 'Review & Cross-check', href: '/reviews', icon: ClipboardCheck },
-      { key: 'apm', label: 'Approval Pimpinan', href: '/approvals', icon: ShieldCheck },
+      { key: 'rev', label: 'Reviu & Persetujuan', labelEn: 'Review & Approval', href: '/reviews', icon: ClipboardCheck },
+      { key: 'apm', label: 'Persetujuan Pimpinan', labelEn: 'Leader Approval', href: '/approvals', icon: ShieldCheck },
     ],
   },
   {
     title: 'Pelaporan',
-    items: [{ key: 'exp', label: 'Ekspor Laporan', href: '/reports', icon: FileText }],
+    titleEn: 'Reporting',
+    items: [{ key: 'exp', label: 'Ekspor Laporan', labelEn: 'Export Reports', href: '/reports', icon: FileText }],
   },
   {
     title: 'Sistem',
+    titleEn: 'System',
     items: [
-      { key: 'aud', label: 'Audit Trail', href: '/audit', icon: Activity },
-      { key: 'usr', label: 'Unit Kerja', href: '/units', icon: Building2 },
-      { key: 'usr', label: 'Pengguna & Peran', href: '/users', icon: Users },
-      { key: 'hak', label: 'Hak Akses', href: '/permissions', icon: KeyRound },
+      { key: 'aud', label: 'Jejak Audit', labelEn: 'Audit Trail', href: '/audit', icon: Activity },
+      { key: 'usr', label: 'Unit Kerja', labelEn: 'Work Units', href: '/units', icon: Building2 },
+      { key: 'usr', label: 'Pengguna & Peran', labelEn: 'Users & Roles', href: '/users', icon: Users },
+      { key: 'hak', label: 'Hak Akses', labelEn: 'Access Rights', href: '/permissions', icon: KeyRound },
     ],
   },
 ];
@@ -232,6 +231,7 @@ function getInitials(name: string) {
 export default function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const { lang, tr, dateLocale } = useLang();
   const [profile, setProfile] = useState<SessionProfile | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -307,7 +307,7 @@ export default function AppShell({ children }: AppShellProps) {
           setNotifications(data);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     return () => {
       active = false;
@@ -373,12 +373,12 @@ export default function AppShell({ children }: AppShellProps) {
       profile.permissions[requiredPermission].can_view);
 
   const roleLabelMap: Record<string, string> = {
-    'role-adm': 'Admin',
+    'role-adm': tr('Admin', 'Admin'),
     'role-pic': 'PIC',
-    'role-ang': 'Anggota SKI',
-    'role-ket': 'Ketua SKI',
-    'role-pim': 'Pimpinan',
-    'role-itj': 'Itjen',
+    'role-ang': tr('Anggota SKI', 'SKI Member'),
+    'role-ket': tr('Ketua SKI', 'SKI Chair'),
+    'role-pim': tr('Pimpinan', 'Leader'),
+    'role-itj': tr('Itjen', 'Inspectorate'),
   };
   const humanRole = roleLabelMap[profile.role] ?? profile.role;
 
@@ -428,9 +428,10 @@ export default function AppShell({ children }: AppShellProps) {
 
               return (
                 <section className="nav-group" key={group.title}>
-                  <h2 className="nav-group-title">{group.title}</h2>
+                  <h2 className="nav-group-title">{lang === 'en' ? group.titleEn : group.title}</h2>
                   {visibleItems.map((item) => {
                     const Icon = item.icon;
+                    const itemLabel = lang === 'en' ? item.labelEn : item.label;
                     const active =
                       item.href === '/'
                         ? pathname === '/'
@@ -444,11 +445,11 @@ export default function AppShell({ children }: AppShellProps) {
                           aria-disabled="true"
                           className="nav"
                           key={`${item.key}-${item.label}`}
-                          title="Fitur ini belum tersedia"
+                          title={tr('Fitur ini belum tersedia', 'This feature is not yet available')}
                         >
                           <span className="nav-icon"><Icon size={19} /></span>
-                          <span className="nav-txt">{item.label}</span>
-                          <span className="nav-state">Belum tersedia</span>
+                          <span className="nav-txt">{itemLabel}</span>
+                          <span className="nav-state">{tr('Belum tersedia', 'Unavailable')}</span>
                         </div>
                       );
                     }
@@ -465,14 +466,14 @@ export default function AppShell({ children }: AppShellProps) {
                     return (
                       <Link
                         href={item.href}
-                        aria-label={item.label}
+                        aria-label={itemLabel}
                         aria-current={active ? 'page' : undefined}
                         className={`nav${active ? ' on' : ''}`}
                         key={`${item.key}-${item.label}`}
                         onClick={() => setMobileOpen(false)}
                       >
                         <span className="nav-icon"><Icon size={19} /></span>
-                        <span className="nav-txt">{item.label}</span>
+                        <span className="nav-txt">{itemLabel}</span>
                         {badgeCount > 0 ? (
                           <span className="nav-badge">{badgeCount}</span>
                         ) : null}
@@ -511,9 +512,10 @@ export default function AppShell({ children }: AppShellProps) {
             </button>
             <div className="hd-brand">
               Monev SKI
-              <small>Satuan Kepatuhan Internal · BBPK Jakarta</small>
+              <small>{tr('Satuan Kepatuhan Internal · BBPK Jakarta', 'Internal Compliance Unit · BBPK Jakarta')}</small>
             </div>
             <div className="ua">
+              <LanguageSwitch />
               {profile.role !== 'role-itj' && profile.permissions.dash?.can_view ? (
                 <div className="hd-notif-wrap" ref={notifWrapRef}>
                   {(() => {
@@ -546,17 +548,19 @@ export default function AppShell({ children }: AppShellProps) {
                           ) : null}
                         </button>
                         {notifOpen ? (
-                          <div className="hd-notif-pop" role="dialog" aria-label="Ringkasan Notifikasi">
+                          <div className="hd-notif-pop" role="dialog" aria-label={tr('Ringkasan Notifikasi', 'Notification Summary')}>
                             <div className="hd-notif-head">
-                              <strong>Notifikasi Pengawasan</strong>
+                              <strong>{tr('Notifikasi Pengawasan', 'Supervision Notifications')}</strong>
                               <span>
-                                {totalAlerts > 0 ? `${totalAlerts} perlu perhatian` : 'Semua aman'}
+                                {totalAlerts > 0
+                                  ? `${totalAlerts} ${tr('perlu perhatian', 'need attention')}`
+                                  : tr('Semua aman', 'All clear')}
                               </span>
                             </div>
                             <div className="hd-notif-body">
-                              <div className="hd-notif-section">Antrean Berkas &amp; Penilaian</div>
+                              <div className="hd-notif-section">{tr('Antrean Berkas & Penilaian', 'Files & Assessment Queue')}</div>
                               {profile.permissions.rev?.can_view &&
-                              (notifications?.pending_review_count ?? 0) > 0 ? (
+                                (notifications?.pending_review_count ?? 0) > 0 ? (
                                 <Link
                                   href="/reviews"
                                   className="hd-notif-item"
@@ -564,22 +568,22 @@ export default function AppShell({ children }: AppShellProps) {
                                 >
                                   <div>
                                     <div className="hd-notif-item-title">
-                                      Eviden Belum Dinilai SKI
+                                      {tr('Eviden Belum Dinilai SKI', 'Evidence Pending SKI Review')}
                                     </div>
                                     <div className="hd-notif-item-sub">
-                                      Menunggu review &amp; cross-check indikator
+                                      {tr('Menunggu reviu & persetujuan indikator', 'Awaiting indicator review & approval')}
                                       {(notifications?.pending_deferred_count ?? 0) > 0
-                                        ? ` (${notifications?.pending_deferred_count} pending)`
+                                        ? ` (${notifications?.pending_deferred_count} ${tr('tertunda', 'pending')})`
                                         : ''}
                                     </div>
                                   </div>
                                   <span className="hd-notif-pill">
-                                    {notifications?.pending_review_count} file
+                                    {notifications?.pending_review_count} {tr('berkas', 'files')}
                                   </span>
                                 </Link>
                               ) : null}
                               {profile.permissions.apm?.can_view &&
-                              (notifications?.pending_approval_count ?? 0) > 0 ? (
+                                (notifications?.pending_approval_count ?? 0) > 0 ? (
                                 <Link
                                   href="/approvals"
                                   className="hd-notif-item"
@@ -587,19 +591,19 @@ export default function AppShell({ children }: AppShellProps) {
                                 >
                                   <div>
                                     <div className="hd-notif-item-title">
-                                      Menunggu Approval
+                                      {tr('Menunggu Persetujuan', 'Awaiting Approval')}
                                     </div>
                                     <div className="hd-notif-item-sub">
-                                      Berkas siap diverifikasi / diputuskan
+                                      {tr('Berkas siap diverifikasi / diputuskan', 'Files ready for verification / decision')}
                                     </div>
                                   </div>
                                   <span className="hd-notif-pill warn">
-                                    {notifications?.pending_approval_count} file
+                                    {notifications?.pending_approval_count} {tr('berkas', 'files')}
                                   </span>
                                 </Link>
                               ) : null}
                               {profile.permissions.upl?.can_view &&
-                              (notifications?.upload_action_count ?? 0) > 0 ? (
+                                (notifications?.upload_action_count ?? 0) > 0 ? (
                                 <Link
                                   href="/evidence"
                                   className="hd-notif-item"
@@ -607,15 +611,15 @@ export default function AppShell({ children }: AppShellProps) {
                                 >
                                   <div>
                                     <div className="hd-notif-item-title">
-                                      Tagihan &amp; Tindak Lanjut PIC
+                                      {tr('Tagihan & Tindak Lanjut PIC', 'PIC Requirements & Follow-Up')}
                                     </div>
                                     <div className="hd-notif-item-sub">
-                                      {notifications?.pending_revision_count ?? 0} revisi ·{' '}
-                                      {notifications?.unuploaded_count ?? 0} belum diunggah
+                                      {notifications?.pending_revision_count ?? 0} {tr('revisi', 'revisions')} ·{' '}
+                                      {notifications?.unuploaded_count ?? 0} {tr('belum diunggah', 'not uploaded')}
                                     </div>
                                   </div>
                                   <span className="hd-notif-pill">
-                                    {notifications?.upload_action_count} item
+                                    {notifications?.upload_action_count} {tr('butir', 'items')}
                                   </span>
                                 </Link>
                               ) : null}
@@ -626,11 +630,11 @@ export default function AppShell({ children }: AppShellProps) {
                                 (profile.permissions.upl?.can_view &&
                                   (notifications?.upload_action_count ?? 0) > 0)) ? (
                                 <div className="hd-notif-item-sub">
-                                  Tidak ada antrean berkas yang menunggu aksi Anda.
+                                  {tr('Tidak ada antrean berkas yang menunggu aksi Anda.', 'No files currently awaiting your action.')}
                                 </div>
                               ) : null}
 
-                              <div className="hd-notif-section">Tenggat Upload Modul</div>
+                              <div className="hd-notif-section">{tr('Tenggat Unggah Modul', 'Module Upload Deadlines')}</div>
                               {(notifications?.upcoming_deadlines.length ?? 0) > 0 ? (
                                 notifications?.upcoming_deadlines.map((dl) => {
                                   const pillClass =
@@ -640,10 +644,10 @@ export default function AppShell({ children }: AppShellProps) {
                                         ? 'hd-notif-pill warn'
                                         : 'hd-notif-pill info';
                                   const pillText = dl.is_overdue
-                                    ? `Lewat ${Math.abs(dl.days_left)} hr`
+                                    ? `${tr('Lewat', 'Overdue')} ${Math.abs(dl.days_left)} ${tr('hr', 'd')}`
                                     : dl.days_left === 0
-                                      ? 'Hari ini'
-                                      : `H-${dl.days_left}`;
+                                      ? tr('Hari ini', 'Today')
+                                      : `D-${dl.days_left}`;
 
                                   return (
                                     <Link
@@ -655,7 +659,7 @@ export default function AppShell({ children }: AppShellProps) {
                                       <div>
                                         <div className="hd-notif-item-title">{dl.nama_modul}</div>
                                         <div className="hd-notif-item-sub">
-                                          {dl.nama_unit} · Tenggat {formatDeadlineDate(dl.tenggat_unggah)} ({dl.done_count}/{dl.total_count})
+                                          {dl.nama_unit} · {tr('Tenggat', 'Due')} {new Intl.DateTimeFormat(dateLocale, { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(new Date(dl.tenggat_unggah))} ({dl.done_count}/{dl.total_count})
                                         </div>
                                       </div>
                                       <span className={pillClass}>{pillText}</span>
@@ -664,7 +668,7 @@ export default function AppShell({ children }: AppShellProps) {
                                 })
                               ) : (
                                 <div className="hd-notif-empty">
-                                  Tidak ada modul yang mendekati tenggat upload.
+                                  {tr('Tidak ada modul yang mendekati tenggat unggah.', 'No modules approaching upload deadline.')}
                                 </div>
                               )}
                             </div>
@@ -696,7 +700,7 @@ export default function AppShell({ children }: AppShellProps) {
               </Link>
               <button type="button" className="hd-logout-btn" onClick={handleLogout}>
                 <LogOut size={15} />
-                Keluar
+                {tr('Keluar', 'Sign Out')}
               </button>
             </div>
           </header>
@@ -706,9 +710,14 @@ export default function AppShell({ children }: AppShellProps) {
               children
             ) : (
               <section className="card">
-                <h1 className="text-base font-bold text-slate-800">Akses tidak tersedia</h1>
+                <h1 className="text-base font-bold text-slate-800">
+                  {tr('Akses tidak tersedia', 'Access unavailable')}
+                </h1>
                 <p className="mt-2 text-sm text-slate-600">
-                  Peran Anda belum memiliki izin untuk membuka halaman ini.
+                  {tr(
+                    'Peran Anda belum memiliki izin untuk membuka halaman ini.',
+                    'Your role does not have permission to view this page.',
+                  )}
                 </p>
               </section>
             )}

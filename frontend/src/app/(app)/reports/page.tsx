@@ -5,6 +5,7 @@ import { Download, Eye, Printer, X } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
 import { useAppProfile } from '@/components/layout/AppShell';
 import { API_BASE_URL, apiRequest } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 import { classifyReviewNote } from '@/lib/review-notes';
 
 interface ReportModuleRow {
@@ -252,6 +253,7 @@ function buildOfficialReportHtml(
 }
 
 export default function ReportsPage() {
+  const { tr } = useLang();
   const canDownload = Boolean(useAppProfile()?.permissions.exp.can_download);
   const [modules, setModules] = useState<ReportModuleRow[]>([]);
   const [selectedJadwalMap, setSelectedJadwalMap] = useState<Record<string, string>>({});
@@ -359,8 +361,8 @@ export default function ReportsPage() {
     <div className="page-stack">
       <header className="hero">
         <div>
-          <h1>Ekspor Laporan Akhir</h1>
-          <p>Pratinjau laporan kepatuhan resmi SKI BBPK Jakarta, cetak PDF, atau ekspor CSV.</p>
+          <h1>{tr('Ekspor Laporan Akhir', 'Export Final Reports')}</h1>
+          <p>{tr('Pratinjau laporan kepatuhan resmi SKI BBPK Jakarta, cetak PDF, atau ekspor CSV.', 'Preview official SKI BBPK Jakarta compliance reports, print PDF, or export CSV.')}</p>
         </div>
         <BackButton />
       </header>
@@ -369,15 +371,15 @@ export default function ReportsPage() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 12 }}>
         <div className="card">
-          <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Total Modul Pengawasan</div>
+          <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>{tr('Total Modul Pengawasan', 'Total Supervision Modules')}</div>
           <div style={{ fontSize: 24, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>
-            {counts.total} <span style={{ fontSize: 13, fontWeight: 500, color: '#64748b' }}>modul</span>
+            {counts.total} <span style={{ fontSize: 13, fontWeight: 500, color: '#64748b' }}>{tr('modul', 'modules')}</span>
           </div>
         </div>
         <div className="card" style={{ background: '#f0fdf4', borderColor: '#bbf7d0' }}>
-          <div style={{ fontSize: 12, color: '#15803d', fontWeight: 600 }}>Modul Selesai Disetujui (Siap Ekspor)</div>
+          <div style={{ fontSize: 12, color: '#15803d', fontWeight: 600 }}>{tr('Modul Selesai Disetujui (Siap Ekspor)', 'Approved Modules (Ready to Export)')}</div>
           <div style={{ fontSize: 24, fontWeight: 800, color: '#16a34a', marginTop: 4 }}>
-            {counts.ready} <span style={{ fontSize: 13, fontWeight: 500, color: '#15803d' }}>modul tuntas</span>
+            {counts.ready} <span style={{ fontSize: 13, fontWeight: 500, color: '#15803d' }}>{tr('modul tuntas', 'completed')}</span>
           </div>
         </div>
         <div className="card" style={{ background: '#fffbeb', borderColor: '#fde68a' }}>

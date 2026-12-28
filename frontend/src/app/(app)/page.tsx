@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAppProfile } from '@/components/layout/AppShell';
 import { apiRequest } from '@/lib/api';
+import { useLang, type Lang } from '@/lib/i18n';
 
 interface DashboardModuleProgress {
   id_modul: string;
@@ -57,10 +58,10 @@ interface DashboardResponse {
   }>;
 }
 
-function formatDateIndo(iso: string | null): string {
+function formatDateLocalized(iso: string | null, locale: string): string {
   if (!iso) return '-';
   try {
-    return new Intl.DateTimeFormat('id-ID', {
+    return new Intl.DateTimeFormat(locale, {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
@@ -71,9 +72,9 @@ function formatDateIndo(iso: string | null): string {
   }
 }
 
-function formatTimeShort(iso: string): string {
+function formatTimeShort(iso: string, locale: string): string {
   try {
-    return new Intl.DateTimeFormat('id-ID', {
+    return new Intl.DateTimeFormat(locale, {
       day: '2-digit',
       month: 'short',
       hour: '2-digit',
@@ -85,7 +86,7 @@ function formatTimeShort(iso: string): string {
   }
 }
 
-function getWibGreeting(nama: string): string {
+function getWibGreeting(nama: string, lang: Lang): string {
   const hourStr = new Intl.DateTimeFormat('en-US', {
     hour: 'numeric',
     hour12: false,
@@ -93,13 +94,19 @@ function getWibGreeting(nama: string): string {
   }).format(new Date());
   const hour = Number(hourStr);
   const sapaan =
-    hour < 11
-      ? 'Selamat pagi'
-      : hour < 15
-        ? 'Selamat siang'
-        : hour < 18
-          ? 'Selamat sore'
-          : 'Selamat malam';
+    lang === 'en'
+      ? hour < 12
+        ? 'Good morning'
+        : hour < 17
+          ? 'Good afternoon'
+          : 'Good evening'
+      : hour < 11
+        ? 'Selamat pagi'
+        : hour < 15
+          ? 'Selamat siang'
+          : hour < 18
+            ? 'Selamat sore'
+            : 'Selamat malam';
   return `${sapaan}, ${nama}`;
 }
 
@@ -119,6 +126,7 @@ function DashboardActivityPanel({
   logs: DashboardActivityLog[];
   title: string;
 }) {
+  const { tr, dateLocale } = useLang();
   const [tab, setTab] = useState<'all' | 'upload' | 'activity'>('all');
 
   const filtered = logs.filter((log) => {
@@ -142,9 +150,9 @@ function DashboardActivityPanel({
       <div className="upl-side-tabs">
         {(
           [
-            ['all', 'Semua'],
-            ['upload', 'Upload'],
-            ['activity', 'Aktivitas'],
+            ['all', tr('Semua', 'All')],
+            ['upload', tr('Unggahan', 'Uploads')],
+            ['activity', tr('Aktivitas', 'Activity')],
           ] as const
         ).map(([tabKey, label]) => (
           <button
@@ -159,9 +167,9 @@ function DashboardActivityPanel({
       </div>
 
       <div>
-        <div className="upl-sec-subtitle">PENGGUNA TERLIBAT</div>
+        <div className="upl-sec-subtitle">{tr('PENGGUNA TERLIBAT', 'ACTIVE USERS')}</div>
         <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a', marginBottom: 8 }}>
-          Terlihat pada aktivitas terbaru
+          {tr('Terlihat pada aktivitas terbaru', 'Seen in recent activity')}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <div className="upl-avatar-stack">
@@ -180,7 +188,7 @@ function DashboardActivityPanel({
             ))}
           </div>
           <span style={{ fontSize: 11.5, color: '#64748b', fontWeight: 600 }}>
-            {uniqueUsers.length} Pengguna Terlibat
+            {uniqueUsers.length} {tr('Pengguna Terlibat', 'Active Users')}
           </span>
         </div>
       </div>
@@ -188,12 +196,14 @@ function DashboardActivityPanel({
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <div className="upl-sec-subtitle" style={{ marginBottom: 0 }}>{title}</div>
-          <span style={{ fontSize: 11, color: '#94a3b8' }}>{filtered.length} aktivitas</span>
+          <span style={{ fontSize: 11, color: '#94a3b8' }}>
+            {filtered.length} {tr('aktivitas', 'activities')}
+          </span>
         </div>
         <div className="upl-timeline-wrap">
           {filtered.length === 0 ? (
             <div style={{ fontSize: 12, color: '#94a3b8', fontStyle: 'italic' }}>
-              Belum ada aktivitas tercatat.
+              {tr('Belum ada aktivitas tercatat.', 'No activity recorded yet.')}
             </div>
           ) : (
             filtered.slice(0, 12).map((log) => (
@@ -201,7 +211,7 @@ function DashboardActivityPanel({
                 <div className="upl-timeline-dot" />
                 <div className="upl-timeline-head">
                   {log.nama_lengkap} ({log.role_saat_aksi}) •{' '}
-                  {formatTimeShort(log.timestamp_aktivitas)}
+                  {formatTimeShort(log.timestamp_aktivitas, dateLocale)}
                 </div>
                 <div className="upl-timeline-desc">{log.jenis_aksi}</div>
                 {log.objek_target && (
@@ -237,6 +247,7 @@ function DashboardActivityPanel({
 
 export default function DashboardPage() {
   const profile = useAppProfile();
+  const { lang, tr, dateLocale } = useLang();
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
@@ -286,13 +297,16 @@ export default function DashboardPage() {
       <div className="page-stack">
         <header className="hero">
           <div>
-            <h1>Dashboard Audit Independen (Itjen)</h1>
+            <h1>{tr('Dasbor Audit Independen (Itjen)', 'Independent Audit Dashboard (Inspectorate)')}</h1>
             <p>
-              Akses baca repositori dokumen eviden dan jejak audit sistem MONEV SKI BBPK Jakarta.
+              {tr(
+                'Akses baca repositori dokumen eviden dan jejak audit sistem MONEV SKI BBPK Jakarta.',
+                'Read-only access to the evidence repository and audit trail of MONEV SKI BBPK Jakarta.',
+              )}
             </p>
           </div>
           <Link className="btn" href="/repository">
-            <FolderOpen size={16} /> Buka Repositori Eviden
+            <FolderOpen size={16} /> {tr('Buka Repositori Eviden', 'Open Evidence Repository')}
           </Link>
         </header>
 
@@ -325,7 +339,7 @@ export default function DashboardPage() {
                 <div>
                   <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Unggahan Terbaru</div>
                   <div style={{ fontSize: 18, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>
-                    {formatDateIndo(data.itjen_summary.latest_upload_at)}
+                    {formatDateLocalized(data.itjen_summary.latest_upload_at, dateLocale)}
                   </div>
                   <div style={{ fontSize: 11.5, color: '#64748b' }}>waktu unggah terakhir</div>
                 </div>
@@ -349,7 +363,7 @@ export default function DashboardPage() {
 
           <DashboardActivityPanel
             logs={data.activity_logs}
-            title="RIWAYAT AKTIVITAS SISTEM"
+            title={tr('RIWAYAT AKTIVITAS SISTEM', 'SYSTEM ACTIVITY LOG')}
           />
         </div>
       </div>
@@ -378,11 +392,14 @@ export default function DashboardPage() {
       <header className="hero">
         <div>
           <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0a8f83', marginBottom: 2 }}>
-            {getWibGreeting(profile.nama_lengkap)}
+            {getWibGreeting(profile.nama_lengkap, lang)}
           </div>
-          <h1>Dashboard Pengawasan</h1>
+          <h1>{tr('Dasbor Pengawasan', 'Supervision Dashboard')}</h1>
           <p>
-            Pantau kelengkapan eviden, progres modul, dan tenggat pengawasan secara real-time.
+            {tr(
+              'Pantau kelengkapan eviden, progres modul, dan tenggat pengawasan secara langsung.',
+              'Monitor evidence completeness, module progress, and supervision deadlines in real time.',
+            )}
           </p>
         </div>
       </header>
@@ -395,43 +412,45 @@ export default function DashboardPage() {
               <>
                 <Link href="/evidence" className="dash-kpi-card" style={{ textDecoration: 'none', color: 'inherit' }}>
                   <div>
-                    <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Modul Unit Saya</div>
+                    <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>{tr('Modul Unit Saya', 'My Unit Modules')}</div>
                     <div style={{ fontSize: 22, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>
                       {metrics.active_modules_count}
                     </div>
-                    <div style={{ fontSize: 11.5, color: '#64748b' }}>modul aktif terjadwal</div>
+                    <div style={{ fontSize: 11.5, color: '#64748b' }}>{tr('modul aktif terjadwal', 'scheduled active modules')}</div>
                   </div>
                   <FolderOpen size={20} color="#2563eb" />
                 </Link>
                 <Link href="/evidence" className="dash-kpi-card" style={{ textDecoration: 'none', color: 'inherit' }}>
                   <div>
-                    <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Indikator Terpenuhi</div>
+                    <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>{tr('Indikator Terpenuhi', 'Fulfilled Indicators')}</div>
                     <div style={{ fontSize: 22, fontWeight: 800, color: '#059669', marginTop: 4 }}>
                       {metrics.fulfilled_indicators} / {metrics.total_indicators}
                     </div>
-                    <div style={{ fontSize: 11.5, color: '#059669' }}>{metrics.completion_pct}% selesai</div>
+                    <div style={{ fontSize: 11.5, color: '#059669' }}>{metrics.completion_pct}% {tr('selesai', 'completed')}</div>
                   </div>
                   <CheckCircle2 size={20} color="#059669" />
                 </Link>
                 <Link href="/evidence" className="dash-kpi-card" style={{ textDecoration: 'none', color: 'inherit' }}>
                   <div>
-                    <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Perlu Tindak Lanjut</div>
+                    <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>{tr('Perlu Tindak Lanjut', 'Needs Follow-Up')}</div>
                     <div style={{ fontSize: 22, fontWeight: 800, color: metrics.revision_count > 0 ? '#dc2626' : '#0f172a', marginTop: 4 }}>
                       {metrics.revision_count}
                     </div>
                     <div style={{ fontSize: 11.5, color: '#64748b' }}>
-                      {metrics.revision_count > 0 ? 'berkas perlu perbaikan' : 'semua eviden aman'}
+                      {metrics.revision_count > 0
+                        ? tr('berkas perlu perbaikan', 'files need revision')
+                        : tr('semua eviden aman', 'all evidence clear')}
                     </div>
                   </div>
                   <AlertCircle size={20} color="#dc2626" />
                 </Link>
                 <Link href="/evidence" className="dash-kpi-card" style={{ textDecoration: 'none', color: 'inherit' }}>
                   <div>
-                    <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Tenggat Terdekat</div>
+                    <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>{tr('Tenggat Terdekat', 'Nearest Deadline')}</div>
                     <div style={{ fontSize: 17, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>
-                      {formatDateIndo(metrics.earliest_deadline)}
+                      {formatDateLocalized(metrics.earliest_deadline, dateLocale)}
                     </div>
-                    <div style={{ fontSize: 11.5, color: '#64748b' }}>batas unggah WIB</div>
+                    <div style={{ fontSize: 11.5, color: '#64748b' }}>{tr('batas unggah WIB', 'upload deadline WIB')}</div>
                   </div>
                   <Clock size={20} color="#9333ea" />
                 </Link>
@@ -441,13 +460,13 @@ export default function DashboardPage() {
                 <div className="dash-kpi-card" style={{ cursor: 'default' }}>
                   <div>
                     <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>
-                      {isPimpinan ? 'Unit Kerja Terpantau' : 'Modul Terjadwal'}
+                      {isPimpinan ? tr('Unit Kerja Terpantau', 'Monitored Work Units') : tr('Modul Terjadwal', 'Scheduled Modules')}
                     </div>
                     <div style={{ fontSize: 22, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>
-                      {isPimpinan ? `${metrics.total_units} Unit` : metrics.active_modules_count}
+                      {isPimpinan ? `${metrics.total_units} ${tr('Unit', 'Units')}` : metrics.active_modules_count}
                     </div>
                     <div style={{ fontSize: 11.5, color: '#64748b' }}>
-                      {isPimpinan ? 'satker BBPK Jakarta' : `${metrics.total_indicators} total indikator`}
+                      {isPimpinan ? tr('satker BBPK Jakarta', 'BBPK Jakarta units') : `${metrics.total_indicators} ${tr('total indikator', 'total indicators')}`}
                     </div>
                   </div>
                   <Building2 size={20} color="#2563eb" />
@@ -455,12 +474,12 @@ export default function DashboardPage() {
 
                 <div className="dash-kpi-card" style={{ cursor: 'default' }}>
                   <div>
-                    <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Capaian Indikator</div>
+                    <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>{tr('Capaian Indikator', 'Indicator Achievement')}</div>
                     <div style={{ fontSize: 22, fontWeight: 800, color: '#059669', marginTop: 4 }}>
                       {metrics.completion_pct}%
                     </div>
                     <div style={{ fontSize: 11.5, color: '#059669' }}>
-                      {metrics.fulfilled_indicators} / {metrics.total_indicators} terpenuhi
+                      {metrics.fulfilled_indicators} / {metrics.total_indicators} {tr('terpenuhi', 'fulfilled')}
                     </div>
                   </div>
                   <CheckCircle2 size={20} color="#059669" />
@@ -472,22 +491,22 @@ export default function DashboardPage() {
                   style={{ textDecoration: 'none', color: 'inherit' }}
                 >
                   <div>
-                    <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Antrean Evaluasi</div>
+                    <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>{tr('Antrean Evaluasi', 'Evaluation Queue')}</div>
                     <div style={{ fontSize: 22, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>
                       {metrics.queue_review_count}
                     </div>
-                    <div style={{ fontSize: 11.5, color: '#64748b' }}>berkas menunggu telaah</div>
+                    <div style={{ fontSize: 11.5, color: '#64748b' }}>{tr('berkas menunggu telaah', 'files awaiting review')}</div>
                   </div>
                   <FileText size={20} color="#9333ea" />
                 </Link>
 
                 <div className="dash-kpi-card" style={{ cursor: 'default' }}>
                   <div>
-                    <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Lewat Tenggat</div>
+                    <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>{tr('Lewat Tenggat', 'Overdue')}</div>
                     <div style={{ fontSize: 22, fontWeight: 800, color: metrics.overdue_count > 0 ? '#dc2626' : '#0f172a', marginTop: 4 }}>
                       {metrics.overdue_count}
                     </div>
-                    <div style={{ fontSize: 11.5, color: '#64748b' }}>modul belum lengkap</div>
+                    <div style={{ fontSize: 11.5, color: '#64748b' }}>{tr('modul belum lengkap', 'incomplete modules')}</div>
                   </div>
                   <ShieldAlert size={20} color="#dc2626" />
                 </div>
@@ -499,14 +518,16 @@ export default function DashboardPage() {
           <section className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#0f172a' }}>
-                {isPic ? 'Daftar Modul Unit Kerja' : 'Kepatuhan Pengumpulan per Modul'}
+                {isPic
+                  ? tr('Daftar Modul Unit Kerja', 'Work Unit Modules')
+                  : tr('Kepatuhan Pengumpulan per Modul', 'Submission Compliance by Module')}
               </h2>
               <span style={{ fontSize: 11.5, color: '#64748b' }}>
-                {metrics.modules.length} modul aktif
+                {metrics.modules.length} {tr('modul aktif', 'active modules')}
               </span>
             </div>
             {metrics.modules.length === 0 ? (
-              <p className="empty-state">Belum ada modul pengawasan aktif terjadwal.</p>
+              <p className="empty-state">{tr('Belum ada modul pengawasan aktif terjadwal.', 'No active scheduled supervision modules.')}</p>
             ) : (
               <div className="dash-member-unit-grid">
                 {metrics.modules.map((m) => (
@@ -514,11 +535,11 @@ export default function DashboardPage() {
                     <div style={{ minWidth: 0 }}>
                       <div className="dash-member-unit-name">{m.nama_modul}</div>
                       <div className="dash-member-unit-meta">
-                        {m.nama_unit} • Batas: {formatDateIndo(m.tenggat_unggah)}
+                        {m.nama_unit} • {tr('Batas:', 'Due:')} {formatDateLocalized(m.tenggat_unggah, dateLocale)}
                       </div>
                     </div>
                     <span className={`dash-member-unit-badge ${m.terpenuhi === 0 ? 'pending' : ''}`}>
-                      {m.terpenuhi === 0 ? 'Belum Isi' : `${m.pct}%`}
+                      {m.terpenuhi === 0 ? tr('Belum Isi', 'Empty') : `${m.pct}%`}
                     </span>
                   </Link>
                 ))}
@@ -530,7 +551,7 @@ export default function DashboardPage() {
           <div className="dash-member-bottom">
             <section className="card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
               <div style={{ fontSize: 14, fontWeight: 700, color: '#0f172a' }}>
-                Capaian Kelengkapan
+                {tr('Capaian Kelengkapan', 'Completion Rate')}
               </div>
               <svg width="112" height="112" viewBox="0 0 112 112">
                 <circle cx="56" cy="56" r={donutRadius} fill="none" stroke="#e2e8f0" strokeWidth="10" />
@@ -552,13 +573,13 @@ export default function DashboardPage() {
               </svg>
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '4px 14px', fontSize: 12 }}>
                 <span>
-                  <strong style={{ color: '#059669' }}>{metrics.fulfilled_indicators}</strong> Terpenuhi
+                  <strong style={{ color: '#059669' }}>{metrics.fulfilled_indicators}</strong> {tr('Terpenuhi', 'Fulfilled')}
                 </span>
                 <span>
-                  <strong style={{ color: '#2563eb' }}>{metrics.queue_review_count}</strong> Antre
+                  <strong style={{ color: '#2563eb' }}>{metrics.queue_review_count}</strong> {tr('Antre', 'Queued')}
                 </span>
                 <span>
-                  <strong style={{ color: '#dc2626' }}>{metrics.revision_count}</strong> Revisi
+                  <strong style={{ color: '#dc2626' }}>{metrics.revision_count}</strong> {tr('Revisi', 'Revision')}
                 </span>
               </div>
             </section>
@@ -566,10 +587,10 @@ export default function DashboardPage() {
             <section className="card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#0f172a' }}>
-                  Progres Pemenuhan Modul
+                  {tr('Progres Pemenuhan Modul', 'Module Fulfillment Progress')}
                 </h2>
                 <Link href={moduleTargetHref} style={{ fontSize: 12, fontWeight: 700, color: '#006a55', textDecoration: 'none' }}>
-                  Buka Semua →
+                  {tr('Buka Semua →', 'View All →')}
                 </Link>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -593,7 +614,7 @@ export default function DashboardPage() {
 
         <DashboardActivityPanel
           logs={data.activity_logs}
-          title="RIWAYAT AKTIVITAS"
+          title={tr('RIWAYAT AKTIVITAS', 'ACTIVITY LOG')}
         />
       </div>
     </div>

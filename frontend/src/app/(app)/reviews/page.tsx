@@ -8,6 +8,7 @@ import { useAppProfile } from '@/components/layout/AppShell';
 import EvidencePreviewModal from '@/components/evidence/EvidencePreviewModal';
 import ReviewEvalModal from '@/components/reviews/ReviewEvalModal';
 import { apiRequest, trackActivity } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 import { classifyReviewNote } from '@/lib/review-notes';
 import type { EvidenceItem } from '@/types/evidence';
 import type { ReviewQueueItem, ReviewQueueResponse } from '@/types/review';
@@ -68,6 +69,7 @@ function toEvidenceItem(item: ReviewQueueItem): EvidenceItem {
 }
 
 export default function ReviewsPage() {
+  const { lang, tr } = useLang();
   const profile = useAppProfile();
   const perms = profile?.permissions.rev;
   const canEdit = Boolean(perms?.can_edit);
@@ -311,9 +313,12 @@ export default function ReviewsPage() {
     <div className="page-stack">
       <header className="hero">
         <div>
-          <h1>Review &amp; Cross-Check SKI</h1>
+          <h1>{tr('Reviu & Persetujuan SKI', 'SKI Review & Approval')}</h1>
           <p>
-            Telaah kesesuaian berkas eviden unit kerja, berikan catatan temuan, atau ajukan ke Meja Pimpinan.
+            {tr(
+              'Telaah kesesuaian berkas eviden unit kerja, berikan catatan temuan, atau ajukan ke Meja Pimpinan.',
+              'Review unit evidence compliance, add finding notes, or forward to Leader Approval.',
+            )}
           </p>
         </div>
         <BackButton />
@@ -342,7 +347,20 @@ export default function ReviewsPage() {
               className={`rev-tab-btn ${activeTab === tabKey ? 'on' : ''}`}
               onClick={() => setActiveTab(tabKey)}
             >
-              {TAB_LABELS[tabKey]} ({count})
+              {tabKey === 'pending'
+                ? tr('Antrean Reviu', 'Review Queue')
+                : tabKey === 'deferred'
+                  ? tr('Tertunda', 'Pending')
+                  : tabKey === 'waiting_pim'
+                    ? tr('Menunggu Pimpinan', 'Awaiting Leader')
+                    : tabKey === 'pim_approved'
+                      ? tr('Disetujui Pimpinan', 'Leader Approved')
+                      : tabKey === 'selesai'
+                        ? tr('Selesai', 'Completed')
+                        : tabKey === 'revisi'
+                          ? tr('Perlu Revisi', 'Needs Revision')
+                          : tr('Semua Berkas', 'All Files')}{' '}
+              ({count})
             </button>
           ))}
         </div>
@@ -352,7 +370,7 @@ export default function ReviewsPage() {
             <Search size={15} color="#94a3b8" />
             <input
               type="text"
-              placeholder="Cari modul, indikator, berkas, PIC..."
+              placeholder={tr('Cari modul, indikator, berkas, PIC...', 'Search module, indicator, file, PIC...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -597,6 +615,7 @@ export default function ReviewsPage() {
                       targetTahap: m.target_tahap,
                       jadwalTahapan: m.jadwal_tahapan,
                       waktuReview: item.waktu_review,
+                      lang,
                     });
                     const note = classifyReviewNote(item.catatan_temuan);
                     const isPim = note?.source === 'pimpinan';

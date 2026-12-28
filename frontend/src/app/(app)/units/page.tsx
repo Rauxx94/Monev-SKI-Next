@@ -6,9 +6,11 @@ import BackButton from '@/components/common/BackButton';
 import ConfirmModal, { type ConfirmDialogState } from '@/components/common/ConfirmModal';
 import { useAppProfile } from '@/components/layout/AppShell';
 import { apiRequest } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 import type { UnitRecord } from '@/types/master-data';
 
 export default function UnitsPage() {
+  const { tr } = useLang();
   const profile = useAppProfile();
   const permissions = profile?.permissions.usr;
   const [units, setUnits] = useState<UnitRecord[]>([]);
@@ -117,8 +119,8 @@ export default function UnitsPage() {
     <div className="page-stack">
       <header className="hero">
         <div>
-          <h1>Unit Kerja</h1>
-          <p>Pengelolaan master unit kerja/departemen BBPK Jakarta.</p>
+          <h1>{tr('Unit Kerja', 'Work Units')}</h1>
+          <p>{tr('Pengelolaan master unit kerja/departemen BBPK Jakarta.', 'Manage BBPK Jakarta work units and departments.')}</p>
         </div>
         <BackButton />
       </header>
@@ -129,11 +131,11 @@ export default function UnitsPage() {
       {(permissions?.can_create || permissions?.can_edit) && (
         <section className="card">
           <h2 className="mb-4 text-base font-bold text-slate-800">
-            {editingId ? 'Ubah Unit Kerja' : 'Tambah Unit Kerja'}
+            {editingId ? tr('Ubah Unit Kerja', 'Edit Work Unit') : tr('Tambah Unit Kerja', 'Add Work Unit')}
           </h2>
           <form className="form-grid" onSubmit={submit}>
             <div className="field">
-              <label htmlFor="unit-name">Nama unit kerja</label>
+              <label htmlFor="unit-name">{tr('Nama unit kerja', 'Work unit name')}</label>
               <input
                 id="unit-name"
                 maxLength={100}
@@ -150,12 +152,16 @@ export default function UnitsPage() {
                 type="submit"
               >
                 {editingId ? <Pencil size={15} /> : <Plus size={16} />}
-                {saving ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Tambah Unit'}
+                {saving
+                  ? tr('Menyimpan...', 'Saving...')
+                  : editingId
+                    ? tr('Simpan Perubahan', 'Save Changes')
+                    : tr('Tambah Unit', 'Add Unit')}
               </button>
               {editingId && (
                 <button className="btn o" onClick={resetForm} type="button">
                   <X size={15} />
-                  Batal
+                  {tr('Batal', 'Cancel')}
                 </button>
               )}
             </div>
@@ -165,13 +171,13 @@ export default function UnitsPage() {
 
       <section className="card">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-base font-bold text-slate-800">Daftar Unit Kerja</h2>
-          <span className="tag">{units.length} unit</span>
+          <h2 className="text-base font-bold text-slate-800">{tr('Daftar Unit Kerja', 'Work Unit List')}</h2>
+          <span className="tag">{units.length} {tr('unit', 'units')}</span>
         </div>
         {loading ? (
-          <p className="empty-state">Memuat daftar unit kerja...</p>
+          <p className="empty-state">{tr('Memuat daftar unit kerja...', 'Loading work units...')}</p>
         ) : units.length === 0 ? (
-          <p className="empty-state">Belum ada data unit kerja.</p>
+          <p className="empty-state">{tr('Belum ada data unit kerja.', 'No work unit data yet.')}</p>
         ) : (
           <>
             <div className="flex flex-col gap-2.5 md:hidden">

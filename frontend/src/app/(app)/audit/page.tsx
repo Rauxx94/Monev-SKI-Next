@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import BackButton from '@/components/common/BackButton';
 import { apiRequest } from '@/lib/api';
+import { useLang } from '@/lib/i18n';
 
 interface AuditLogRow {
   id_log: string;
@@ -34,6 +35,7 @@ function formatDateIndo(iso: string): string {
 }
 
 export default function AuditPage() {
+  const { tr } = useLang();
   const [logs, setLogs] = useState<AuditLogRow[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
@@ -75,8 +77,8 @@ export default function AuditPage() {
     <div className="page-stack">
       <header className="hero">
         <div>
-          <h1>Audit Trail Sistem (Read-Only)</h1>
-          <p>Rekam jejak aktivitas pengguna yang bersifat immutable untuk integritas pengawasan.</p>
+          <h1>{tr('Jejak Audit Sistem (Baca Saja)', 'System Audit Trail (Read-Only)')}</h1>
+          <p>{tr('Rekam jejak aktivitas pengguna yang bersifat tetap untuk integritas pengawasan.', 'Immutable user activity log for supervision integrity.')}</p>
         </div>
         <BackButton />
       </header>
@@ -88,7 +90,7 @@ export default function AuditPage() {
           <Search size={15} color="#94a3b8" />
           <input
             type="text"
-            placeholder="Cari pengguna, aksi, atau target..."
+            placeholder={tr('Cari pengguna, aksi, atau target...', 'Search user, action, or target...')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
